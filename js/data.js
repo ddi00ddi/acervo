@@ -9,7 +9,7 @@ const CATEGORIAS = [
   { id: 'jogosd',  nome: 'Jogos D',             singular: 'Jogo D',  icone: 'cat-jogosd',  cor: '#6aa8f7', hue: 214 },
   { id: 'jogosb',  nome: 'Jogos B',             singular: 'Jogo B',  icone: 'cat-jogosb',  cor: '#3fc7d6', hue: 188 },
   { id: 'cafe',    nome: 'Cafés Gourmets',      singular: 'Café',    icone: 'cat-cafe',    cor: '#d29a6a', hue: 28 },
-  { id: 'console', nome: 'Consoles Adquiridos', singular: 'Console', icone: 'cat-console', cor: '#e2b440', hue: 45 },
+  { id: 'console', nome: 'Consoles Adquiridos', singular: 'Console', icone: 'cat-console', cor: '#c8a2c8', hue: 300 },
   { id: 'livro',     nome: 'Livros lidos',               singular: 'Livro',            icone: 'cat-livro',     cor: '#8fcf6a', hue: 95 },
   { id: 'livrofila', nome: 'Livros para começar a ler',  singular: 'Livro para ler',   icone: 'cat-livrofila', cor: '#c3cc5a', hue: 66 },
   { id: 'jogofila',  nome: 'Jogos na fila de espera',    singular: 'Jogo na fila',     icone: 'cat-jogofila',  cor: '#8b9cf7', hue: 231 },
