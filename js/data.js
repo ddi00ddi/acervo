@@ -14,7 +14,8 @@ const CATEGORIAS = [
   { id: 'livrofila', nome: 'Livros para começar a ler',  singular: 'Livro para ler',   icone: 'cat-livrofila', cor: '#c3cc5a', hue: 66 },
   { id: 'jogofila',  nome: 'Jogos na fila de espera',    singular: 'Jogo na fila',     icone: 'cat-jogofila',  cor: '#8b9cf7', hue: 231 },
   { id: 'animefila', nome: 'Animes para assistir',       singular: 'Anime para ver',   icone: 'cat-animefila', cor: '#d58bea', hue: 287 },
-  { id: 'evento',    nome: 'Eventos',                    singular: 'Evento',           icone: 'cat-evento',    cor: '#f59a56', hue: 26 },
+  { id: 'evento',    nome: 'Eventos',                    singular: 'Evento',           icone: 'cat-evento',    cor: '#f59a56', hue: 26, data: 'do evento' },
+  { id: 'imagem',    nome: 'Acervo de imagens',          singular: 'Imagem',           icone: 'cat-imagem',    cor: '#5fd0b5', hue: 168, data: 'da imagem' },
 ];
 const CAT = Object.fromEntries(CATEGORIAS.map(c => [c.id, c]));
 
