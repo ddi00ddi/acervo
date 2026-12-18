@@ -142,6 +142,10 @@
       const p = raw.proxima || {};
       it.proxima = { data: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(p.data || '') ? p.data : '', fim: !!p.fim };
     }
+    if (CAT[cat].meio) {
+      it.meios = (Array.isArray(raw.meios) ? raw.meios : []).filter(m => m && m.id && m.nome)
+        .map(m => ({ id: String(m.id), nome: String(m.nome).trim().slice(0, 200) }));
+    }
     if (cat === 'local') it.local = { tipo: TIPOS_LOCAL.includes(raw.local?.tipo) ? raw.local.tipo : '' };
     if (cat === 'album') it.album = { artista: String(raw.album?.artista || '').trim().slice(0, 160) };
     if (cat === 'fone') {
@@ -170,6 +174,13 @@
     return av.length ? av.reduce((s, i) => s + i.nota, 0) / av.length : 0;
   }
   const totalConsoles = its => its.filter(i => i.categoria === 'console').reduce((s, i) => s + (i.console?.valor || 0), 0);
+  /* Onde o jogo foi jogado: guarda o id do console, para acompanhar mudanças de nome, e o nome, caso ele seja excluído. */
+  const nomesMeios = i => [...new Set((i.meios || []).map(m => S.itens.find(c => c.id === m.id && c.categoria === 'console')?.titulo || m.nome))];
+  function opcoesMeios() {
+    const vistos = new Set();
+    return [...S.itens.filter(i => i.categoria === 'console').sort(cmpTitulo).map(i => ({ id: i.id, nome: i.titulo })), MEIO_PARSEC]
+      .filter(m => !vistos.has(norm(m.nome)) && vistos.add(norm(m.nome)));
+  }
   /* As variações ficam guardadas se o tipo mudar, mas só valem para IEM. */
   const variacoesIem = i => (i.fone?.tipo === TIPO_IEM ? i.fone.variacoes || [] : []);
   function haystack(i) {
@@ -177,6 +188,7 @@
     if (i.cafe) partes.push(i.cafe.origem, i.cafe.torra, ...i.cafe.metodos);
     if (i.console) partes.push(i.console.estado, ...i.console.acessorios);
     if (i.proxima) partes.push(i.proxima.fim ? 'finalizada' : i.proxima.data ? 'com previsão' : '');
+    partes.push(...nomesMeios(i));
     if (i.local) partes.push(i.local.tipo);
     if (i.album) partes.push(i.album.artista);
     if (i.fone) {
@@ -250,6 +262,7 @@
       return [it.console.valor ? fmtBRLc(it.console.valor) : '', ESTADO_CURTO[it.console.estado] || it.console.estado].filter(Boolean).join(' · ');
     }
     if (it.proxima) return it.proxima.fim ? 'Finalizada' : it.proxima.data ? 'Próx.: ' + fmtLanc(it.proxima.data) : '';
+    if (it.meios) { const n = nomesMeios(it); return n.length ? n[0] + (n.length > 1 ? ` +${n.length - 1}` : '') : ''; }
     if (it.categoria === 'local') return it.local?.tipo || '';
     if (it.categoria === 'album') return it.album?.artista || '';
     if (it.categoria === 'fone' && it.fone) return [rotuloFone(it.fone.tipo), it.fone.conexao].filter(Boolean).join(' · ');
@@ -258,7 +271,7 @@
   function resumoChip(it) {
     const t = resumoTexto(it);
     if (!t) return '';
-    const ic = it.categoria === 'console' ? 'wallet' : it.proxima ? (it.proxima.fim ? 'check' : 'calendar') : CAT[it.categoria].icone;
+    const ic = it.categoria === 'console' ? 'wallet' : it.proxima ? (it.proxima.fim ? 'check' : 'calendar') : it.meios ? 'cat-console' : CAT[it.categoria].icone;
     return `<span class="chip-resumo">${icon(ic)}<span class="t">${esc(t)}</span></span>`;
   }
   function cardHTML(it, i = 0) {
@@ -496,6 +509,7 @@
       blocos.push(`<div class="bloco"><span>Tipo mais comum</span><strong>${esc(rotuloFone(moda(its.map(i => i.fone?.tipo))) || '—')}</strong></div>`);
     } else {
       blocos.push(`<div class="bloco grande"><span>${esc(c.nome)} em ${S.ano}</span><strong>${its.length}</strong></div>`);
+      if (c.meio) blocos.push(`<div class="bloco"><span>Onde mais jogou</span><strong>${esc(moda(its.flatMap(nomesMeios))) || '—'}</strong></div>`);
     }
     const m = media(its);
     blocos.push(`<div class="bloco"><span>Média</span><strong>${m ? fmtMedia(m) + ' ★' : '—'}</strong></div>`);
@@ -844,6 +858,10 @@
       metas.push(`<div class="largo"><dt>Acessórios inclusos</dt><dd>${it.console.acessorios.length ? `<div class="chips">${it.console.acessorios.map(m => `<span class="chip on" style="--c:${c.cor}">${esc(m)}</span>`).join('')}</div>` : '—'}</dd></div>`);
     }
     if (it.proxima) metas.push(`<div class="largo"><dt>${icon('calendar')}${c.prox}</dt>${proximaHTML(it)}</div>`);
+    if (it.meios) {
+      const n = nomesMeios(it);
+      metas.push(`<div class="largo"><dt>${icon('cat-console')}Jogado em</dt><dd>${n.length ? `<div class="chips">${n.map(x => `<span class="chip on" style="--c:${c.cor}">${esc(x)}</span>`).join('')}</div>` : '—'}</dd></div>`);
+    }
     if (it.categoria === 'local') metas.push(`<div class="largo"><dt>Tipo de local</dt><dd>${esc(it.local?.tipo) || '—'}</dd></div>`);
     if (it.categoria === 'album') metas.push(`<div class="largo"><dt>Artista / Banda</dt><dd>${esc(it.album?.artista) || '—'}</dd></div>`);
     if (it.categoria === 'fone' && it.fone) {
@@ -1066,6 +1084,7 @@
     f.console = f.console || { valor: 0, estado: '', acessorios: [] };
     const [pA, pM] = (f.proxima?.data || '').split('-');
     const prox = { ano: pA || '', mes: pM || '', fim: !!f.proxima?.fim };
+    f.meios = f.meios || [];
     f.local = f.local || { tipo: '' };
     f.album = f.album || { artista: '' };
     f.fone = f.fone || {};
@@ -1078,10 +1097,11 @@
     const [lA, lM, lD] = (f.lancamento || '').split('-');
 
     const FILA = 'Por que entrou na lista, quem indicou…';
+    const OBS_JOGO = 'Ex.: gênero, horas jogadas, dificuldade';
     const placeholders = {
       titulo: { cafe: 'Ex.: Bourbon Amarelo — Sul de Minas', console: 'Ex.: PlayStation 5 Slim', filme: 'Ex.: Duna: Parte Dois', serie: 'Ex.: Ruptura — 2ª temporada', anime: 'Ex.: Frieren', animefila: 'Ex.: Monster', livro: 'Ex.: Torto Arado', livrofila: 'Ex.: Grande Sertão: Veredas', evento: 'Ex.: Show, festival, exposição', imagem: 'Ex.: Pôr do sol na praia', fone: 'Ex.: Moondrop Chu II', local: 'Ex.: Livraria Cultura', album: 'Ex.: Clube da Esquina', _: 'Ex.: Hades II' },
       review: { cafe: 'Notas de degustação: aroma, acidez, doçura, corpo, finalização…', console: 'Como foi a compra, estado real do aparelho, primeiras impressões…', evento: 'Como foi, com quem você foi, melhores momentos…', imagem: 'O que a imagem mostra, por que você guardou…', fone: 'Como é o som, o conforto no dia a dia, para que você usa…', local: 'Como foi a visita, ambiente, atendimento, o que provou ou viu…', album: 'Faixas favoritas, letras, produção, quando você escuta…', livrofila: FILA, jogofila: FILA, animefila: FILA, _: 'Suas impressões sobre a experiência…' },
-      obs: { cafe: 'Ex.: microlote, 250 g, comprado na feira', console: 'Ex.: comprado na pré-venda, loja, garantia', filme: 'Ex.: Cinema, Netflix, IMAX', serie: 'Ex.: Netflix, HBO Max', anime: 'Ex.: Crunchyroll', animefila: 'Ex.: Crunchyroll', livro: 'Ex.: autor, editora, Kindle, físico', livrofila: 'Ex.: autor, editora, Kindle, físico', evento: 'Ex.: local, cidade, ingresso', imagem: 'Ex.: autor, fonte, tema, lugar', fone: 'Ex.: marca, preço, loja, garantia', local: 'Ex.: cidade, bairro, com quem foi', album: 'Ex.: gênero, Spotify, vinil', _: 'Ex.: PS5, Switch, Game Pass, PC' },
+      obs: { cafe: 'Ex.: microlote, 250 g, comprado na feira', console: 'Ex.: comprado na pré-venda, loja, garantia', filme: 'Ex.: Cinema, Netflix, IMAX', serie: 'Ex.: Netflix, HBO Max', anime: 'Ex.: Crunchyroll', animefila: 'Ex.: Crunchyroll', livro: 'Ex.: autor, editora, Kindle, físico', livrofila: 'Ex.: autor, editora, Kindle, físico', evento: 'Ex.: local, cidade, ingresso', imagem: 'Ex.: autor, fonte, tema, lugar', fone: 'Ex.: marca, preço, loja, garantia', local: 'Ex.: cidade, bairro, com quem foi', album: 'Ex.: gênero, Spotify, vinil', duogame: OBS_JOGO, jogosd: OBS_JOGO, jogosb: OBS_JOGO, _: 'Ex.: PS5, Switch, Game Pass, PC' },
     };
     const ph = (campo) => placeholders[campo][f.categoria] || placeholders[campo]._;
 
@@ -1169,6 +1189,13 @@
         else if (a === 'metodo') { const v = b.dataset.v; const ms = f.cafe.metodos; f.cafe.metodos = ms.includes(v) ? ms.filter(x => x !== v) : [...ms, v]; renderDinamico(); }
         else if (a === 'add-metodo') { addMetodo(); }
         else if (a === 'estado') { f.console.estado = f.console.estado === b.dataset.v ? '' : b.dataset.v; renderDinamico(); }
+        else if (a === 'meio') {
+          const nome = b.dataset.v;
+          const ligado = nomesMeios(f).includes(nome);
+          f.meios = ligado ? f.meios.filter(m => nomesMeios({ meios: [m] })[0] !== nome) : [...f.meios, opcoesMeios().find(m => m.nome === nome)];
+          renderDinamico();
+          $$('[data-f="meio"]', raiz).find(x => x.dataset.v === nome)?.focus();
+        }
         else if (a === 'finalizada') { prox.fim = !prox.fim; renderDinamico(); q('[data-f="finalizada"]').focus(); }
         else if (a === 'local') { f.local.tipo = f.local.tipo === b.dataset.v ? '' : b.dataset.v; renderDinamico(); $$('[data-f="local"]', raiz).find(x => x.dataset.v === b.dataset.v)?.focus(); }
         else if (a === 'add-var') { f.fone.variacoes.push({ ponteira: '', som: '', conforto: '' }); renderDinamico(); $$('[data-var="ponteira"]', raiz).pop().focus(); }
@@ -1413,6 +1440,12 @@
           q(s).value = prox[k];
           q(s).addEventListener('input', e => { prox[k] = e.target.value.trim(); });
         });
+      } else if (c.meio) {
+        const marcados = nomesMeios(f), nomes = opcoesMeios().map(m => m.nome);
+        box.innerHTML = `<fieldset class="dyn" style="--c:${c.cor}"><legend>${icon('cat-console')}Jogado em</legend>
+          <div class="field"><div class="chips" role="group" aria-label="Jogado em">${[...marcados.filter(n => !nomes.includes(n)), ...nomes].map(n => { const on = marcados.includes(n); return `<button type="button" class="chip${on ? ' on' : ''}" data-f="meio" data-v="${esc(n)}" aria-pressed="${on}">${on ? icon('check') : ''}<span class="t">${esc(n)}</span></button>`; }).join('')}</div>
+            <span class="ajuda">Escolha um ou mais. Aqui aparecem os itens da categoria Consoles Adquiridos, de todos os anos.</span></div>
+        </fieldset>`;
       } else if (f.categoria === 'local') {
         box.innerHTML = `<fieldset class="dyn" style="--c:${c.cor}"><legend>${icon(c.icone)}Detalhes do local</legend>
           <div class="field"><span class="lbl">Tipo de local</span><div class="chips" role="group" aria-label="Tipo de local">${TIPOS_LOCAL.map(t => `<button type="button" class="chip${f.local.tipo === t ? ' on' : ''}" data-f="local" data-v="${t}" aria-pressed="${f.local.tipo === t}">${t}</button>`).join('')}</div></div>
@@ -1483,6 +1516,7 @@
         categoria: f.categoria, titulo: q('#f-titulo').value.trim(), ano: q('#f-ano').value, capa: f.capa, corte: f.corte || null, proporcao: f.proporcao,
         lancamento: compoeLancamento(), nota: f.nota, review: q('#f-review').value, obs: q('#f-obs').value.trim(),
         cafe: f.categoria === 'cafe' ? f.cafe : undefined, console: f.categoria === 'console' ? f.console : undefined,
+        meios: CAT[f.categoria].meio ? f.meios : undefined,
         proxima: CAT[f.categoria].prox ? { data: /^\d{4}$/.test(prox.ano) ? prox.ano + (prox.mes && '-' + prox.mes) : '', fim: prox.fim, incompleta: !!(prox.ano || prox.mes) && !/^\d{4}$/.test(prox.ano) } : undefined,
         fone: f.categoria === 'fone' ? f.fone : undefined, local: f.categoria === 'local' ? f.local : undefined, album: f.categoria === 'album' ? f.album : undefined,
       };

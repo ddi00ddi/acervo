@@ -5,9 +5,9 @@ const CATEGORIAS = [
   { id: 'filme',   nome: 'Filmes',              singular: 'Filme',   icone: 'cat-filme',   cor: '#ef7a6d', hue: 8, prox: 'Previsão para continuação' },
   { id: 'anime',   nome: 'Anime',               singular: 'Anime',   icone: 'cat-anime',   cor: '#ee82b9', hue: 330, prox: 'Previsão para próxima temporada' },
   { id: 'serie',   nome: 'Série',               singular: 'Série',   icone: 'cat-serie',   cor: '#a993f5', hue: 258, prox: 'Previsão para próxima temporada' },
-  { id: 'duogame', nome: 'Duogame',             singular: 'Duogame', icone: 'cat-duogame', cor: '#4fcf9a', hue: 155 },
-  { id: 'jogosd',  nome: 'Jogos D',             singular: 'Jogo D',  icone: 'cat-jogosd',  cor: '#6aa8f7', hue: 214 },
-  { id: 'jogosb',  nome: 'Jogos B',             singular: 'Jogo B',  icone: 'cat-jogosb',  cor: '#3fc7d6', hue: 188 },
+  { id: 'duogame', nome: 'Duogame',             singular: 'Duogame', icone: 'cat-duogame', cor: '#4fcf9a', hue: 155, meio: true },
+  { id: 'jogosd',  nome: 'Jogos D',             singular: 'Jogo D',  icone: 'cat-jogosd',  cor: '#6aa8f7', hue: 214, meio: true },
+  { id: 'jogosb',  nome: 'Jogos B',             singular: 'Jogo B',  icone: 'cat-jogosb',  cor: '#3fc7d6', hue: 188, meio: true },
   { id: 'cafe',    nome: 'Cafés Gourmets',      singular: 'Café',    icone: 'cat-cafe',    cor: '#d29a6a', hue: 28 },
   { id: 'console', nome: 'Consoles Adquiridos', singular: 'Console', icone: 'cat-console', cor: '#c8a2c8', hue: 300 },
   { id: 'livro',     nome: 'Livros lidos',               singular: 'Livro',            icone: 'cat-livro',     cor: '#8fcf6a', hue: 95 },
@@ -22,6 +22,7 @@ const CATEGORIAS = [
 ];
 const CAT = Object.fromEntries(CATEGORIAS.map(c => [c.id, c]));
 
+const MEIO_PARSEC = { id: 'pc-parsec', nome: 'PC + Parsec' }; // somado aos consoles cadastrados
 const TIPOS_LOCAL = ['Cafeteria', 'Livraria', 'Restaurante', 'Ponto turístico', 'Bar', 'Show', 'Evento', 'Outro'];
 
 /* Campos extras dos fones: uma escolha por campo. */

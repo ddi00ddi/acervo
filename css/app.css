@@ -622,7 +622,8 @@ h1 em { font-style: normal; color: var(--accent-txt); }
 .prox-linha { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .det-meta .prox-linha .chip { height: 34px; cursor: pointer; }
 .dyn-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap: 18px; }
-.dyn .chip { height: 32px; }
+.dyn .chip { height: 32px; max-width: 100%; }
+.dyn .chip .t { overflow: hidden; text-overflow: ellipsis; }
 .add-inline { display: flex; gap: 6px; margin-top: 8px; }
 .add-inline input { height: 34px !important; font-size: 13px; }
 .money { display: flex; align-items: center; height: 42px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg); transition: border-color .15s, box-shadow .15s; }
