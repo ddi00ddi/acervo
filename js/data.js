@@ -16,8 +16,19 @@ const CATEGORIAS = [
   { id: 'animefila', nome: 'Animes para assistir',       singular: 'Anime para ver',   icone: 'cat-animefila', cor: '#d58bea', hue: 287 },
   { id: 'evento',    nome: 'Eventos',                    singular: 'Evento',           icone: 'cat-evento',    cor: '#f59a56', hue: 26, data: 'do evento' },
   { id: 'imagem',    nome: 'Acervo de imagens',          singular: 'Imagem',           icone: 'cat-imagem',    cor: '#5fd0b5', hue: 168, data: 'da imagem' },
+  { id: 'fone',      nome: 'Fones de ouvido',            singular: 'Fone',             icone: 'cat-fone',      cor: '#9fb6cc', hue: 210 },
 ];
 const CAT = Object.fromEntries(CATEGORIAS.map(c => [c.id, c]));
+
+/* Campos extras dos fones: uma escolha por campo. */
+const FONE_CAMPOS = [
+  { id: 'tipo',      rotulo: 'Tipo de fone',   ops: ['In-ear', 'Earbud', 'On-ear', 'Over-ear', 'Headset'] },
+  { id: 'conexao',   rotulo: 'Conexão',        ops: ['Cabeado', 'Sem fio', 'Cabeado e sem fio'] },
+  { id: 'ponteiras', rotulo: 'Tem ponteiras?', ops: ['Sim', 'Não'] },
+  { id: 'conforto',  rotulo: 'É confortável?', ops: ['Sim', 'Mais ou menos', 'Não'] },
+  { id: 'grave',     rotulo: 'Som grave',      ops: ['Fraco', 'Equilibrado', 'Forte'] },
+  { id: 'agudo',     rotulo: 'Som agudo',      ops: ['Fraco', 'Equilibrado', 'Forte'] },
+];
 
 const TORRAS = ['Clara', 'Média-Clara', 'Média', 'Média-Escura', 'Escura'];
 const TORRA_COR = { 'Clara': '#c99a62', 'Média-Clara': '#a8743f', 'Média': '#8a5a2f', 'Média-Escura': '#6b4223', 'Escura': '#47291a' };

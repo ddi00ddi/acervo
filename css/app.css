@@ -604,6 +604,7 @@ h1 em { font-style: normal; color: var(--accent-txt); }
 }
 .dyn legend { display: flex; align-items: center; gap: 7px; padding: 0 6px; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--c) 78%, var(--text)); }
 .dyn legend .i { width: 16px; height: 16px; }
+.dyn-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap: 18px; }
 .dyn .chip { height: 32px; }
 .add-inline { display: flex; gap: 6px; margin-top: 8px; }
 .add-inline input { height: 34px !important; font-size: 13px; }

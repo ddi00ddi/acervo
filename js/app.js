@@ -138,6 +138,10 @@
         acessorios: Array.isArray(c.acessorios) ? [...new Set(c.acessorios.map(m => String(m).trim()).filter(Boolean))] : [],
       };
     }
+    if (cat === 'fone') {
+      const c = raw.fone || {};
+      it.fone = Object.fromEntries(FONE_CAMPOS.map(k => [k.id, k.ops.includes(c[k.id]) ? c[k.id] : '']));
+    }
     return it;
   }
 
@@ -159,6 +163,11 @@
     const partes = [i.titulo, i.obs, CAT[i.categoria].nome];
     if (i.cafe) partes.push(i.cafe.origem, i.cafe.torra, ...i.cafe.metodos);
     if (i.console) partes.push(i.console.estado, ...i.console.acessorios);
+    if (i.fone) {
+      const o = i.fone;
+      partes.push(o.tipo, o.conexao, { Sim: 'com ponteiras', Não: 'sem ponteiras' }[o.ponteiras], o.conforto === 'Sim' ? 'confortável' : '',
+        o.grave && `grave ${o.grave}`, o.agudo && `agudo ${o.agudo}`);
+    }
     return norm(partes.join(' '));
   }
   function ordenar(lista, ordem) {
@@ -224,12 +233,13 @@
     if (it.categoria === 'console' && it.console) {
       return [it.console.valor ? fmtBRLc(it.console.valor) : '', ESTADO_CURTO[it.console.estado] || it.console.estado].filter(Boolean).join(' · ');
     }
+    if (it.categoria === 'fone' && it.fone) return [it.fone.tipo, it.fone.conexao].filter(Boolean).join(' · ');
     return '';
   }
   function resumoChip(it) {
     const t = resumoTexto(it);
     if (!t) return '';
-    const ic = it.categoria === 'cafe' ? 'cat-cafe' : 'wallet';
+    const ic = it.categoria === 'console' ? 'wallet' : CAT[it.categoria].icone;
     return `<span class="chip-resumo">${icon(ic)}<span class="t">${esc(t)}</span></span>`;
   }
   function cardHTML(it, i = 0) {
@@ -458,6 +468,9 @@
       blocos.push(`<div class="bloco grande"><span>Cafés em ${S.ano}</span><strong>${its.length}</strong></div>`);
       blocos.push(`<div class="bloco"><span>Torra preferida</span><strong>${esc(moda(its.map(i => i.cafe?.torra)) || '—')}</strong></div>`);
       blocos.push(`<div class="bloco"><span>Método favorito</span><strong>${esc(moda(its.flatMap(i => i.cafe?.metodos || [])) || '—')}</strong></div>`);
+    } else if (catId === 'fone') {
+      blocos.push(`<div class="bloco grande"><span>Fones em ${S.ano}</span><strong>${its.length}</strong></div>`);
+      blocos.push(`<div class="bloco"><span>Tipo mais comum</span><strong>${esc(moda(its.map(i => i.fone?.tipo)) || '—')}</strong></div>`);
     } else {
       blocos.push(`<div class="bloco grande"><span>${esc(c.nome)} em ${S.ano}</span><strong>${its.length}</strong></div>`);
     }
@@ -801,6 +814,9 @@
       metas.push(`<div><dt>Estado</dt><dd>${esc(it.console.estado) || '—'}</dd></div>`);
       metas.push(`<div class="largo"><dt>Acessórios inclusos</dt><dd>${it.console.acessorios.length ? `<div class="chips">${it.console.acessorios.map(m => `<span class="chip on" style="--c:${c.cor}">${esc(m)}</span>`).join('')}</div>` : '—'}</dd></div>`);
     }
+    if (it.categoria === 'fone' && it.fone) {
+      FONE_CAMPOS.forEach(k => metas.push(`<div><dt>${k.rotulo}</dt><dd>${esc(it.fone[k.id]) || '—'}</dd></div>`));
+    }
     if (it.obs) metas.push(`<div class="largo"><dt>${icon('tag')}Observações / tags</dt><dd>${esc(it.obs)}</dd></div>`);
 
     const m = abrirModal({
@@ -989,16 +1005,19 @@
     });
   }
 
+  const proporcaoPadrao = cat => (['cafe', 'console', 'fone'].includes(cat) ? '1:1' : '2:3');
+
   function abrirForm(item, substituir = false) {
     const novo = !item;
     const catInicial = (S.rota === 'galeria' && S.f.cat !== 'todas') ? S.f.cat : (S.rota === 'ranking' && S.rk.cat !== 'geral' ? S.rk.cat : 'filme');
     const f = item ? JSON.parse(JSON.stringify(item)) : {
       id: null, categoria: catInicial, titulo: '', ano: S.ano, capa: '',
-      proporcao: (catInicial === 'cafe' || catInicial === 'console') ? '1:1' : '2:3',
+      proporcao: proporcaoPadrao(catInicial),
       lancamento: '', nota: 0, review: '', obs: '',
     };
     f.cafe = f.cafe || { torra: '', origem: '', metodos: [] };
     f.console = f.console || { valor: 0, estado: '', acessorios: [] };
+    f.fone = f.fone || {};
     let ratioTocado = !novo;
     let fonte = null;            // imagem original desta edição, para refazer o corte
     let capaDeUrl = /^https?:/i.test(f.capa);
@@ -1008,9 +1027,9 @@
 
     const FILA = 'Por que entrou na lista, quem indicou…';
     const placeholders = {
-      titulo: { cafe: 'Ex.: Bourbon Amarelo — Sul de Minas', console: 'Ex.: PlayStation 5 Slim', filme: 'Ex.: Duna: Parte Dois', serie: 'Ex.: Ruptura — 2ª temporada', anime: 'Ex.: Frieren', animefila: 'Ex.: Monster', livro: 'Ex.: Torto Arado', livrofila: 'Ex.: Grande Sertão: Veredas', evento: 'Ex.: Show, festival, exposição', imagem: 'Ex.: Pôr do sol na praia', _: 'Ex.: Hades II' },
-      review: { cafe: 'Notas de degustação: aroma, acidez, doçura, corpo, finalização…', console: 'Como foi a compra, estado real do aparelho, primeiras impressões…', evento: 'Como foi, com quem você foi, melhores momentos…', imagem: 'O que a imagem mostra, por que você guardou…', livrofila: FILA, jogofila: FILA, animefila: FILA, _: 'Suas impressões sobre a experiência…' },
-      obs: { cafe: 'Ex.: microlote, 250 g, comprado na feira', console: 'Ex.: comprado na pré-venda, loja, garantia', filme: 'Ex.: Cinema, Netflix, IMAX', serie: 'Ex.: Netflix, HBO Max', anime: 'Ex.: Crunchyroll', animefila: 'Ex.: Crunchyroll', livro: 'Ex.: autor, editora, Kindle, físico', livrofila: 'Ex.: autor, editora, Kindle, físico', evento: 'Ex.: local, cidade, ingresso', imagem: 'Ex.: autor, fonte, tema, lugar', _: 'Ex.: PS5, Switch, Game Pass, PC' },
+      titulo: { cafe: 'Ex.: Bourbon Amarelo — Sul de Minas', console: 'Ex.: PlayStation 5 Slim', filme: 'Ex.: Duna: Parte Dois', serie: 'Ex.: Ruptura — 2ª temporada', anime: 'Ex.: Frieren', animefila: 'Ex.: Monster', livro: 'Ex.: Torto Arado', livrofila: 'Ex.: Grande Sertão: Veredas', evento: 'Ex.: Show, festival, exposição', imagem: 'Ex.: Pôr do sol na praia', fone: 'Ex.: Moondrop Chu II', _: 'Ex.: Hades II' },
+      review: { cafe: 'Notas de degustação: aroma, acidez, doçura, corpo, finalização…', console: 'Como foi a compra, estado real do aparelho, primeiras impressões…', evento: 'Como foi, com quem você foi, melhores momentos…', imagem: 'O que a imagem mostra, por que você guardou…', fone: 'Como é o som, o conforto no dia a dia, para que você usa…', livrofila: FILA, jogofila: FILA, animefila: FILA, _: 'Suas impressões sobre a experiência…' },
+      obs: { cafe: 'Ex.: microlote, 250 g, comprado na feira', console: 'Ex.: comprado na pré-venda, loja, garantia', filme: 'Ex.: Cinema, Netflix, IMAX', serie: 'Ex.: Netflix, HBO Max', anime: 'Ex.: Crunchyroll', animefila: 'Ex.: Crunchyroll', livro: 'Ex.: autor, editora, Kindle, físico', livrofila: 'Ex.: autor, editora, Kindle, físico', evento: 'Ex.: local, cidade, ingresso', imagem: 'Ex.: autor, fonte, tema, lugar', fone: 'Ex.: marca, preço, loja, garantia', _: 'Ex.: PS5, Switch, Game Pass, PC' },
     };
     const ph = (campo) => placeholders[campo][f.categoria] || placeholders[campo]._;
 
@@ -1087,7 +1106,7 @@
         const a = b.dataset.f;
         if (a === 'cancelar') cancelar();
         else if (a === 'salvar') salvar();
-        else if (a === 'cat') { f.categoria = b.dataset.v; if (!ratioTocado && !f.capa) f.proporcao = (f.categoria === 'cafe' || f.categoria === 'console') ? '1:1' : '2:3'; atualizarCategoria(); atualizarCapa(); }
+        else if (a === 'cat') { f.categoria = b.dataset.v; if (!ratioTocado && !f.capa) f.proporcao = proporcaoPadrao(f.categoria); atualizarCategoria(); atualizarCapa(); }
         else if (a === 'ratio') mudarProporcao(b.dataset.v);
         else if (a === 'recortar') recortar(true);
         else if (a === 'google') procurarNoGoogle();
@@ -1098,6 +1117,7 @@
         else if (a === 'metodo') { const v = b.dataset.v; const ms = f.cafe.metodos; f.cafe.metodos = ms.includes(v) ? ms.filter(x => x !== v) : [...ms, v]; renderDinamico(); }
         else if (a === 'add-metodo') { addMetodo(); }
         else if (a === 'estado') { f.console.estado = f.console.estado === b.dataset.v ? '' : b.dataset.v; renderDinamico(); }
+        else if (a === 'fone') { const k = b.dataset.k; f.fone[k] = f.fone[k] === b.dataset.v ? '' : b.dataset.v; renderDinamico(); $$(`[data-k="${k}"]`, raiz).find(x => x.dataset.v === b.dataset.v)?.focus(); }
         else if (a === 'add-acess') { addAcessorio(b.dataset.v); }
         else if (a === 'rm-acess') { f.console.acessorios = f.console.acessorios.filter(x => x !== b.dataset.v); renderDinamico(); q('#f-acess')?.focus(); }
       });
@@ -1327,6 +1347,10 @@
           if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addAcessorio(ac.value); }
           else if (e.key === 'Backspace' && !ac.value && f.console.acessorios.length) { f.console.acessorios.pop(); renderDinamico(); q('#f-acess').focus(); }
         });
+      } else if (f.categoria === 'fone') {
+        box.innerHTML = `<fieldset class="dyn" style="--c:${c.cor}"><legend>${icon('cat-fone')}Detalhes do fone</legend><div class="dyn-duo">
+          ${FONE_CAMPOS.map(k => `<div class="field"><span class="lbl">${k.rotulo}</span><div class="chips" role="group" aria-label="${k.rotulo}">${k.ops.map(o => { const on = f.fone[k.id] === o; return `<button type="button" class="chip${on ? ' on' : ''}" data-f="fone" data-k="${k.id}" data-v="${o}" aria-pressed="${on}">${o}</button>`; }).join('')}</div></div>`).join('')}
+        </div></fieldset>`;
       } else {
         box.innerHTML = '';
       }
@@ -1366,6 +1390,7 @@
         categoria: f.categoria, titulo: q('#f-titulo').value.trim(), ano: q('#f-ano').value, capa: f.capa, corte: f.corte || null, proporcao: f.proporcao,
         lancamento: compoeLancamento(), nota: f.nota, review: q('#f-review').value, obs: q('#f-obs').value.trim(),
         cafe: f.categoria === 'cafe' ? f.cafe : undefined, console: f.categoria === 'console' ? f.console : undefined,
+        fone: f.categoria === 'fone' ? f.fone : undefined,
       };
     }
     async function cancelar() {
