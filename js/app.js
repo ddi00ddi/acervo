@@ -4,6 +4,8 @@
      Estado e utilidades
      ========================================================= */
   const ANO_ATUAL = new Date().getFullYear();
+  const ANO_MIN = 2025; // primeiro ano do acervo
+  const ANO_MAX = 2200;
   const LS = {
     get(k, d) { try { const v = localStorage.getItem('acervo.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('acervo.' + k, JSON.stringify(v)); } catch (e) { /* cota */ } },
@@ -134,7 +136,8 @@
      ========================================================= */
   const doAno = (ano = S.ano) => S.itens.filter(i => i.ano === ano);
   function anosDisponiveis() {
-    const set = new Set([ANO_ATUAL, S.ano, ...S.anosExtras, ...S.itens.map(i => i.ano)]);
+    const set = new Set([S.ano, ...S.anosExtras, ...S.itens.map(i => i.ano)]);
+    for (let a = ANO_MIN; a <= ANO_ATUAL; a++) set.add(a); // sempre de 2025 até o ano atual
     return [...set].filter(Number.isFinite).sort((a, b) => b - a);
   }
   function media(its) {
@@ -694,6 +697,17 @@
     if (topo) fecharModal(topo, true);
   });
 
+  /* Mantém os botões da janela acima do teclado do celular. */
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const ajustarTeclado = () => {
+      const alt = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--teclado', alt + 'px');
+    };
+    vv.addEventListener('resize', ajustarTeclado);
+    vv.addEventListener('scroll', ajustarTeclado);
+  }
+
   function dialogo({ titulo, texto = '', icone = 'alert', tom = '', botoes, extra = '', aoMontar }) {
     return new Promise(resolve => {
       let feito = false;
@@ -711,7 +725,7 @@
             fim(v);
             fecharModal(m);
           }));
-          if (aoMontar) aoMontar(el, m);
+          if (aoMontar) aoMontar(el);
         },
       });
     });
@@ -723,13 +737,16 @@
     }).then(v => v === true);
   }
   async function pedirAno() {
+    const existentes = anosDisponiveis();
+    let sugestao = ANO_ATUAL + 1;
+    while (existentes.includes(sugestao)) sugestao++;
     const v = await dialogo({
       titulo: 'Adicionar ano', icone: 'calendar', texto: 'Crie um ano para começar a registrar nele.',
-      extra: `<div class="field"><label for="dlg-ano">Ano</label><input id="dlg-ano" type="number" inputmode="numeric" min="1900" max="2200" value="${ANO_ATUAL + 1}" data-autofocus><span class="erro-msg">Informe um ano entre 1900 e 2200.</span></div>`,
+      extra: `<div class="field"><label for="dlg-ano">Ano</label><input id="dlg-ano" type="number" inputmode="numeric" min="${ANO_MIN}" max="${ANO_MAX}" value="${sugestao}" data-autofocus><span class="erro-msg">Informe um ano de ${ANO_MIN} em diante.</span></div>`,
       botoes: [{ label: 'Cancelar', valor: null }, {
         label: 'Adicionar', classe: 'primary', valor: el => {
           const a = parseInt($('#dlg-ano', el).value, 10);
-          if (!(a >= 1900 && a <= 2200)) { const f = $('#dlg-ano', el).closest('.field'); f.classList.remove('invalido'); void f.offsetWidth; f.classList.add('invalido'); return undefined; }
+          if (!(a >= ANO_MIN && a <= ANO_MAX)) { const f = $('#dlg-ano', el).closest('.field'); f.classList.remove('invalido'); void f.offsetWidth; f.classList.add('invalido'); return undefined; }
           return a;
         },
       }],
@@ -740,10 +757,15 @@
       },
     });
     if (!v) return;
-    if (!S.anosExtras.includes(v)) { S.anosExtras.push(v); LS.set('anosExtras', S.anosExtras); }
-    if (v === S.ano) { render(); return; }
+    if (existentes.includes(v)) {
+      mudarAno(v);
+      toast(`O ano ${v} já existe`, { tipo: 'info' });
+      return;
+    }
+    S.anosExtras.push(v);
+    LS.set('anosExtras', S.anosExtras);
     mudarAno(v);
-    toast(`Ano ${v} selecionado`, { tipo: 'info' });
+    toast(`Ano ${v} criado`);
   }
 
   /* =========================================================
@@ -900,7 +922,7 @@
               ${CATEGORIAS.map(c => `<button type="button" class="cat-opt" role="radio" style="--c:${c.cor}" data-f="cat" data-v="${c.id}">${icon(c.icone)}${esc(c.nome)}</button>`).join('')}
             </div></div>
             <div class="row2">
-              <div class="field"><label for="f-ano">Ano do registro</label><input id="f-ano" type="number" inputmode="numeric" min="1900" max="2200"></div>
+              <div class="field"><label for="f-ano">Ano do registro</label><input id="f-ano" type="number" inputmode="numeric" min="${ANO_MIN}" max="${ANO_MAX}"></div>
               <div class="field"><span class="lbl">Data de lançamento <span class="opc">(mês/ano ou completa)</span></span><div class="data-trio">
                 <select id="f-dia" aria-label="Dia"><option value="">Dia</option>${Array.from({ length: 31 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${i + 1}</option>`).join('')}</select>
                 <select id="f-mes" aria-label="Mês"><option value="">Mês</option>${MESES_LONGOS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('')}</select>
@@ -1186,10 +1208,16 @@
       if (lancAno && !/^\d{4}$/.test(lancAno)) { toast('O ano de lançamento precisa ter 4 dígitos', { tipo: 'erro' }); q('#f-lanc-ano').focus(); return; }
       const agora = new Date().toISOString();
       const anoNum = parseInt(dados.ano, 10);
+      const anoOriginal = !novo && anoNum === item.ano; // não trava a edição de registros antigos importados
+      if (!anoOriginal && !(anoNum >= ANO_MIN && anoNum <= ANO_MAX)) {
+        toast(`O ano do registro deve ser de ${ANO_MIN} em diante`, { tipo: 'erro' });
+        q('#f-ano').focus();
+        return;
+      }
       const itemFinal = normalizarItem({
         ...dados,
         id: f.id || uid(),
-        ano: anoNum >= 1900 && anoNum <= 2200 ? anoNum : S.ano,
+        ano: anoNum,
         ordem: novo ? Date.now() : f.ordem,
         criadoEm: novo ? agora : f.criadoEm,
         atualizadoEm: agora,
