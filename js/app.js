@@ -91,6 +91,15 @@
     try { return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { return ''; }
   }
 
+  /* Área de corte (frações 0–1), usada só em capas por link. */
+  function normalizarCorte(raw) {
+    const c = raw.corte;
+    if (!c || !/^https?:/i.test(String(raw.capa || '').trim())) return null;
+    const [x, y, w, h] = [c.x, c.y, c.w, c.h].map(Number);
+    const ok = [x, y, w, h].every(Number.isFinite) && w > 0.001 && h > 0.001 && x >= 0 && y >= 0 && x + w <= 1.001 && y + h <= 1.001;
+    return ok ? { x, y, w, h } : null;
+  }
+
   /* Normaliza qualquer item (do banco, do formulário ou de um backup importado). */
   function normalizarItem(raw) {
     const cat = CAT[raw.categoria] ? raw.categoria : 'filme';
@@ -103,6 +112,7 @@
       ano: ano >= 1900 && ano <= 2200 ? ano : ANO_ATUAL,
       capa: safeUrl(raw.capa),
       proporcao: raw.proporcao === '1:1' ? '1:1' : '2:3',
+      corte: normalizarCorte(raw),
       lancamento: /^\d{4}(-\d{2}(-\d{2})?)?$/.test(raw.lancamento || '') ? raw.lancamento : '',
       nota: clampNota(raw.nota),
       review: String(raw.review || '').slice(0, 20000),
@@ -199,9 +209,11 @@
     if (!url) return `<div class="capa vazia${ratio}" style="--c:${c.cor}">${ph}</div>`;
     const sq = !ratio && it.proporcao === '1:1';
     const lazy = opts.eager ? '' : ' loading="lazy"';
+    const corte = it.corte;
+    const foto = `<img class="capa-img${corte ? ' cortada' : ''}" src="${esc(url)}" alt=""${corte ? ` style="${estiloCorte(corte)}"` : ''}${lazy} referrerpolicy="no-referrer" onerror="this.closest('.capa').classList.add('quebrada')">`;
     return `<div class="capa${ratio}${sq ? ' sq' : ''}" style="--c:${c.cor}">` +
       (sq ? `<img class="capa-bg" src="${esc(url)}" alt=""${lazy} referrerpolicy="no-referrer">` : '') +
-      `<img class="capa-img" src="${esc(url)}" alt=""${lazy} referrerpolicy="no-referrer" onerror="this.closest('.capa').classList.add('quebrada')">${ph}</div>`;
+      (corte ? `<div class="capa-corte" style="aspect-ratio:${it.proporcao === '1:1' ? '1 / 1' : '2 / 3'}">${foto}</div>` : foto) + `${ph}</div>`;
   }
   function resumoTexto(it) {
     if (it.categoria === 'cafe' && it.cafe) {
@@ -859,27 +871,122 @@
   /* =========================================================
      Formulário de cadastro / edição
      ========================================================= */
-  async function processarImagem(file) {
+  /* ---------- Imagens: carregar, cortar e reduzir ---------- */
+  const ALTURA_MAX = 720; // 720p: 480×720 no pôster, 720×720 na quadrada
+  const proporcaoNum = p => (p === '1:1' ? 1 : 2 / 3);
+
+  function carregarImg(src, comCors) {
+    return new Promise((res, rej) => {
+      const i = new Image();
+      const t = setTimeout(() => { i.onload = i.onerror = null; rej(new Error('tempo')); }, 12000);
+      i.onload = () => { clearTimeout(t); if (i.naturalWidth && i.naturalHeight) res(i); else rej(new Error('vazia')); };
+      i.onerror = () => { clearTimeout(t); rej(new Error('imagem')); };
+      if (comCors) i.crossOrigin = 'anonymous';
+      i.referrerPolicy = 'no-referrer';
+      i.src = src;
+    });
+  }
+  async function imagemDeArquivo(file) {
     if (!file || !/^image\//.test(file.type)) throw new Error('tipo');
     const url = URL.createObjectURL(file);
+    try { return { img: await carregarImg(url), link: null }; }
+    finally { URL.revokeObjectURL(url); }
+  }
+  /* Alguns sites não deixam copiar a imagem; nesse caso ela é usada por link (`link` preenchido). */
+  async function imagemDeUrl(u) {
+    if (!/^https?:/i.test(u)) return { img: await carregarImg(u), link: null };
+    try { return { img: await carregarImg(u, true), link: null }; }
+    catch (e) { return { img: await carregarImg(u), link: u }; }
+  }
+  /* Link de resultado do Google Imagens → endereço da imagem original. */
+  function extrairUrlImagem(v) {
     try {
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      const max = 900;
-      const fator = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * fator)), h = Math.max(1, Math.round(img.naturalHeight * fator));
-      const cv = document.createElement('canvas');
-      cv.width = w; cv.height = h;
-      const ctx = cv.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      let data = cv.toDataURL('image/webp', 0.86);
-      if (!data.startsWith('data:image/webp')) {
-        ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#111'; ctx.fillRect(0, 0, w, h);
-        data = cv.toDataURL('image/jpeg', 0.86);
-      }
-      return { data, ratio: img.naturalWidth / img.naturalHeight };
-    } finally {
-      URL.revokeObjectURL(url);
+      const u = new URL(v);
+      if (/(^|\.)google\.[a-z.]+$/i.test(u.hostname) && u.pathname === '/imgres') return u.searchParams.get('imgurl') || v;
+    } catch (e) { /* não é um endereço */ }
+    return v;
+  }
+  /* Área visível, em frações da imagem, para a moldura `alvo` com zoom `z` e centro (cx, cy). */
+  function areaCorte(r, alvo, z = 1, cx = 0.5, cy = 0.5) {
+    const w = (r > alvo ? alvo / r : 1) / z;
+    const h = (r > alvo ? 1 : r / alvo) / z;
+    const lim = (c, t) => Math.min(Math.max(c - t / 2, 0), 1 - t);
+    return { x: lim(cx, w), y: lim(cy, h), w, h };
+  }
+  const estiloCorte = c => `width:${100 / c.w}%;height:${100 / c.h}%;left:${-c.x / c.w * 100}%;top:${-c.y / c.h * 100}%`;
+
+  function gerarCapa(img, c, alvo) {
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const h = Math.max(1, Math.min(ALTURA_MAX, Math.round(c.h * H)));
+    const w = Math.max(1, Math.round(h * alvo));
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, c.x * W, c.y * H, c.w * W, c.h * H, 0, 0, w, h);
+    let data = cv.toDataURL('image/webp', 0.86);
+    if (!data.startsWith('data:image/webp')) {
+      ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#111'; ctx.fillRect(0, 0, w, h);
+      data = cv.toDataURL('image/jpeg', 0.86);
     }
+    return data;
+  }
+
+  /* Janela de corte: arrastar move, pinça / roda / controle aproxima. Resolve com a área, ou null se cancelar. */
+  function abrirCorte(img, alvo) {
+    return new Promise(resolve => {
+      const r = img.naturalWidth / img.naturalHeight;
+      const ZMAX = 4;
+      let z = 1, cx = 0.5, cy = 0.5, area = areaCorte(r, alvo), resultado = null;
+      abrirModal({
+        classe: 'pequeno', rotulo: 'Ajustar imagem',
+        html: `<div class="modal-head"><h2>Ajustar imagem</h2></div>
+          <div class="modal-body corte">
+            <p>Arraste para escolher o que aparece na moldura ${alvo === 1 ? 'quadrada' : 'de pôster'}.</p>
+            <div class="corte-moldura" style="aspect-ratio:${alvo === 1 ? '1 / 1' : '2 / 3'}" tabindex="0" role="group" aria-label="Área da imagem. Use as setas para mover." data-autofocus></div>
+            <label class="corte-zoom">${icon('search')}<span class="sr-only">Zoom</span><input type="range" min="1" max="${ZMAX}" step="0.01" value="1"></label>
+          </div>
+          <div class="modal-foot"><button type="button" class="btn ghost" data-c="nao">Cancelar</button><button type="button" class="btn primary" data-c="sim">${icon('crop')}Cortar e usar</button></div>`,
+        aoFechar: () => resolve(resultado),
+        aoMontar: (el, m) => {
+          const mold = $('.corte-moldura', el), zoom = $('input', el);
+          img.alt = ''; img.draggable = false;
+          mold.appendChild(img);
+          const desenhar = () => {
+            area = areaCorte(r, alvo, z, cx, cy);
+            cx = area.x + area.w / 2; cy = area.y + area.h / 2;
+            img.style.cssText = estiloCorte(area);
+            zoom.value = z;
+          };
+          const aproximar = nz => { z = Math.min(ZMAX, Math.max(1, nz)); desenhar(); };
+          const mover = (dx, dy) => { cx -= dx / mold.clientWidth * area.w; cy -= dy / mold.clientHeight * area.h; desenhar(); };
+          const dedos = new Map();
+          const distancia = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+          mold.addEventListener('pointerdown', e => {
+            try { mold.setPointerCapture(e.pointerId); } catch (_) { /* ponteiro já solto */ }
+            dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          });
+          mold.addEventListener('pointermove', e => {
+            const ant = dedos.get(e.pointerId);
+            if (!ant) return;
+            const d0 = dedos.size === 2 ? distancia() : 0;
+            dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (dedos.size === 2) aproximar(z * distancia() / d0);
+            mover((e.clientX - ant.x) / dedos.size, (e.clientY - ant.y) / dedos.size);
+          });
+          ['pointerup', 'pointercancel'].forEach(ev => mold.addEventListener(ev, e => dedos.delete(e.pointerId)));
+          mold.addEventListener('wheel', e => { e.preventDefault(); aproximar(z * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+          mold.addEventListener('keydown', e => {
+            const passo = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key];
+            if (passo) { e.preventDefault(); mover(...passo); }
+          });
+          zoom.addEventListener('input', () => aproximar(Number(zoom.value)));
+          $('[data-c="nao"]', el).addEventListener('click', () => fecharModal(m));
+          $('[data-c="sim"]', el).addEventListener('click', () => { resultado = area; fecharModal(m); });
+          desenhar();
+        },
+      });
+    });
   }
 
   function abrirForm(item, substituir = false) {
@@ -893,6 +1000,10 @@
     f.cafe = f.cafe || { torra: '', origem: '', metodos: [] };
     f.console = f.console || { valor: 0, estado: '', acessorios: [] };
     let ratioTocado = !novo;
+    let fonte = null;            // imagem original desta edição, para refazer o corte
+    let capaDeUrl = /^https?:/i.test(f.capa);
+    let capaCarregando = false;
+    let pedidoCapa = 0;
     const [lA, lM, lD] = (f.lancamento || '').split('-');
 
     const placeholders = {
@@ -911,8 +1022,9 @@
             <div class="seg mini" role="group" aria-label="Proporção da capa">
               <button type="button" data-f="ratio" data-v="2:3">Pôster 2:3</button><button type="button" data-f="ratio" data-v="1:1">Quadrada 1:1</button>
             </div>
-            <div class="capa-acoes"><button type="button" class="btn sm" data-f="upload">${icon('image')}Enviar imagem</button><button type="button" class="btn sm ghost" data-f="remover-capa" aria-label="Remover capa" title="Remover capa">${icon('trash')}</button></div>
+            <div class="capa-acoes"><button type="button" class="btn sm" data-f="upload">${icon('image')}Enviar imagem</button><button type="button" class="btn sm ghost" data-f="remover-capa" aria-label="Remover capa" title="Remover capa">${icon('trash')}</button><button type="button" class="btn sm ghost corte-btn" data-f="recortar" hidden>${icon('crop')}Ajustar corte</button></div>
             <div class="field" style="margin:0"><label for="f-url">${icon('link')}ou cole a URL da imagem</label><input id="f-url" type="url" inputmode="url" placeholder="https://…"></div>
+            <div class="field" style="margin:0"><label for="f-busca-img">${icon('search')}ou procure no Google</label><div class="busca-img"><input id="f-busca-img" type="text" enterkeyhint="search" maxlength="200" placeholder="Ex.: Duna pôster"><button type="button" class="btn sm" data-f="google" aria-label="Procurar no Google Imagens" title="Procurar no Google Imagens">${icon('search')}</button></div></div>
             <div class="capa-status" id="f-capa-status"></div>
             <input type="file" id="f-file" accept="image/*" hidden>
           </div>
@@ -975,9 +1087,11 @@
         if (a === 'cancelar') cancelar();
         else if (a === 'salvar') salvar();
         else if (a === 'cat') { f.categoria = b.dataset.v; if (!ratioTocado && !f.capa) f.proporcao = (f.categoria === 'cafe' || f.categoria === 'console') ? '1:1' : '2:3'; atualizarCategoria(); atualizarCapa(); }
-        else if (a === 'ratio') { f.proporcao = b.dataset.v; ratioTocado = true; atualizarCapa(); }
+        else if (a === 'ratio') mudarProporcao(b.dataset.v);
+        else if (a === 'recortar') recortar(true);
+        else if (a === 'google') procurarNoGoogle();
         else if (a === 'upload') q('#f-file').click();
-        else if (a === 'remover-capa') { f.capa = ''; q('#f-url').value = ''; atualizarCapa(); setStatus(''); }
+        else if (a === 'remover-capa') removerCapa();
         else if (a === 'limpar-nota') { f.nota = 0; atualizarNota(); }
         else if (a === 'torra') { f.cafe.torra = f.cafe.torra === b.dataset.v ? '' : b.dataset.v; renderDinamico(); }
         else if (a === 'metodo') { const v = b.dataset.v; const ms = f.cafe.metodos; f.cafe.metodos = ms.includes(v) ? ms.filter(x => x !== v) : [...ms, v]; renderDinamico(); }
@@ -999,18 +1113,18 @@
         const file = Array.from(e.clipboardData?.files || []).find(x => /^image\//.test(x.type));
         if (file) { e.preventDefault(); usarArquivo(file); }
       });
-      q('#f-url').addEventListener('input', debounce(() => {
-        const v = q('#f-url').value.trim();
-        if (!v) { if (!/^data:/.test(f.capa)) { f.capa = ''; atualizarCapa(); } setStatus(''); return; }
-        const u = safeUrl(v);
-        if (!u) { setStatus('Use um endereço que comece com http:// ou https://', true); return; }
-        f.capa = u; atualizarCapa(); setStatus('Carregando imagem…');
-        const teste = new Image();
-        teste.onload = () => { if (f.capa === u) { setStatus('Imagem carregada pela URL', false, true); if (!ratioTocado) { const r = teste.naturalWidth / teste.naturalHeight; f.proporcao = r > 0.85 ? '1:1' : '2:3'; atualizarCapa(); } } };
-        teste.onerror = () => { if (f.capa === u) setStatus('Não foi possível carregar essa imagem. Verifique o link.', true); };
-        teste.referrerPolicy = 'no-referrer';
-        teste.src = u;
-      }, 350));
+      const buscarUrl = debounce(() => usarUrl(q('#f-url').value.trim()), 350);
+      q('#f-url').addEventListener('input', () => {
+        pedidoCapa++; // invalida qualquer carregamento anterior
+        capaCarregando = !!q('#f-url').value.trim();
+        buscarUrl();
+      });
+      let buscaTocada = false;
+      const sincronizarBusca = () => { if (!buscaTocada) q('#f-busca-img').value = q('#f-titulo').value.trim(); };
+      sincronizarBusca();
+      q('#f-titulo').addEventListener('input', sincronizarBusca);
+      q('#f-busca-img').addEventListener('input', () => { buscaTocada = !!q('#f-busca-img').value.trim(); });
+      q('#f-busca-img').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); procurarNoGoogle(); } });
 
       // Estrelas
       const st = q('#f-stars');
@@ -1056,22 +1170,85 @@
       s.innerHTML = txt ? `${icon(erro ? 'alert' : ok ? 'check' : 'info')}<span></span>` : '';
       if (txt) s.querySelector('span').textContent = txt;
     }
-    async function usarArquivo(file) {
-      setStatus('Processando imagem…');
-      try {
-        const { data, ratio } = await processarImagem(file);
-        f.capa = data;
-        q('#f-url').value = '';
-        if (!ratioTocado) f.proporcao = ratio > 0.85 ? '1:1' : '2:3';
-        atualizarCapa();
-        setStatus('Imagem enviada e otimizada', false, true);
-      } catch (e) {
-        setStatus('Arquivo inválido. Envie uma imagem (JPG, PNG, WebP…).', true);
+    function procurarNoGoogle() {
+      const campo = q('#f-busca-img');
+      const termo = campo.value.trim();
+      if (!termo) { setStatus('Digite o que deseja procurar.', true); campo.focus(); return; }
+      window.open('https://www.google.com/search?udm=2&q=' + encodeURIComponent(termo), '_blank', 'noopener');
+      setStatus('No Google, abra a imagem, copie o endereço dela e cole no campo acima. Ou baixe e use “Enviar imagem”.');
+    }
+    /* Aplica uma imagem à capa, abrindo o corte se a proporção não bater com a moldura. */
+    async function definirCapa(nova, forcarCorte) {
+      const alvo = proporcaoNum(f.proporcao);
+      const r = nova.img.naturalWidth / nova.img.naturalHeight;
+      const difere = Math.abs(r / alvo - 1) > 0.02;
+      let area = areaCorte(r, alvo);
+      if (difere || forcarCorte) {
+        area = await abrirCorte(nova.img, alvo);
+        if (!area) return false;
       }
+      fonte = nova;
+      f.capa = nova.link || gerarCapa(nova.img, area, alvo);
+      f.corte = nova.link ? area : null;
+      atualizarCapa();
+      return true;
+    }
+    function statusCapa() {
+      if (fonte && fonte.link) setStatus('Imagem usada por link: o site não permite copiá-la nem reduzi-la. Para guardar no app, baixe e use “Enviar imagem”.');
+      else setStatus('Imagem pronta', false, true);
+    }
+    /* Carrega e aplica; ignora o resultado se outra imagem foi pedida ou o formulário foi fechado. */
+    async function trocarCapa(carregar, msgErro, forcarCorte) {
+      const pedido = ++pedidoCapa;
+      capaCarregando = true;
+      setStatus('Carregando imagem…');
+      let nova;
+      try { nova = await carregar(); } catch (e) { nova = null; }
+      if (pedido !== pedidoCapa || !pilha.includes(m)) return null;
+      capaCarregando = false;
+      if (!nova) { setStatus(msgErro, true); return false; }
+      const ok = await definirCapa(nova, forcarCorte);
+      if (ok) statusCapa(); else setStatus('');
+      return ok;
+    }
+    async function usarArquivo(file) {
+      const ok = await trocarCapa(() => imagemDeArquivo(file), 'Arquivo inválido. Envie uma imagem (JPG, PNG, WebP…).');
+      if (ok) { q('#f-url').value = ''; capaDeUrl = false; }
+    }
+    async function usarUrl(v) {
+      if (!v) {
+        capaCarregando = false;
+        if (capaDeUrl) removerCapa();
+        setStatus('');
+        return;
+      }
+      const u = safeUrl(extrairUrlImagem(v));
+      if (!u) { capaCarregando = false; setStatus('Use um endereço que comece com http:// ou https://', true); return; }
+      const ok = await trocarCapa(() => imagemDeUrl(u), 'Não foi possível carregar essa imagem. Verifique se o link é da imagem, e não da página.');
+      if (ok) capaDeUrl = true;
+    }
+    function removerCapa() {
+      pedidoCapa++; capaCarregando = false; capaDeUrl = false; fonte = null;
+      f.capa = ''; f.corte = null;
+      q('#f-url').value = '';
+      atualizarCapa(); setStatus('');
+    }
+    async function recortar(forcar) {
+      const atual = fonte;
+      return trocarCapa(() => atual || imagemDeUrl(f.capa), 'Não foi possível abrir a imagem atual para cortar.', forcar);
+    }
+    async function mudarProporcao(v) {
+      if (v === f.proporcao) return;
+      const anterior = f.proporcao;
+      f.proporcao = v; ratioTocado = true;
+      if (!f.capa) { atualizarCapa(); return; }
+      const ok = await recortar(false);
+      if (!ok) { f.proporcao = anterior; atualizarCapa(); }
     }
     function atualizarCapa() {
-      const it = { categoria: f.categoria, capa: f.capa, proporcao: f.proporcao };
+      const it = { categoria: f.categoria, capa: f.capa, corte: f.corte, proporcao: f.proporcao };
       q('#f-capa').innerHTML = capaHTML(it, { ratioReal: true, eager: true });
+      q('[data-f="recortar"]').hidden = !f.capa;
       $$('[data-f="ratio"]', raiz).forEach(b => b.classList.toggle('on', b.dataset.v === f.proporcao));
     }
     function previewNota(v) {
@@ -1183,7 +1360,7 @@
     function coletar() {
       salvarCamposDinamicos();
       return {
-        categoria: f.categoria, titulo: q('#f-titulo').value.trim(), ano: q('#f-ano').value, capa: f.capa, proporcao: f.proporcao,
+        categoria: f.categoria, titulo: q('#f-titulo').value.trim(), ano: q('#f-ano').value, capa: f.capa, corte: f.corte || null, proporcao: f.proporcao,
         lancamento: compoeLancamento(), nota: f.nota, review: q('#f-review').value, obs: q('#f-obs').value.trim(),
         cafe: f.categoria === 'cafe' ? f.cafe : undefined, console: f.categoria === 'console' ? f.console : undefined,
       };
@@ -1196,6 +1373,7 @@
       fecharModal(m);
     }
     async function salvar() {
+      if (capaCarregando) { toast('Aguarde a imagem terminar de carregar', { tipo: 'info' }); return; }
       const dados = coletar();
       if (!dados.titulo) {
         const fld = q('#fld-titulo');

@@ -20,7 +20,8 @@ e acesse http://localhost:5178.
 
 - Seletor de ano que filtra visão geral, galeria, ranking e estatísticas
 - 8 categorias com campos extras para **Cafés Gourmets** (torra, origem, métodos) e **Consoles Adquiridos** (valor em R$, estado, acessórios)
-- Notas de 0,5 a 5 estrelas, capas por upload (otimizadas automaticamente) ou por URL, em 2:3 ou 1:1
+- Notas de 0,5 a 5 estrelas, capas por upload ou por URL, em 2:3 ou 1:1, com atalho para o Google Imagens
+- Janela de corte quando a imagem não tem a proporção da moldura; capas salvas com no máximo 720 px de altura
 - Ranking em lista numerada ou tiers (S/A/B/C/D), com desempate manual ou alfabético
 - Busca sem acentos por título, origem, método e acessórios; filtros por categoria e nota
 - Modo escuro/claro, exportar/importar backup em JSON, funciona offline
