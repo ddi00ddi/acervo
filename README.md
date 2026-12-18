@@ -1,0 +1,39 @@
+# Acervo — seu ano em reviews
+
+App pessoal (PWA) para catalogar, avaliar e ranquear filmes, animes, séries, jogos, cafés e consoles, ano a ano.
+Sem dependências, sem build: HTML, CSS e JavaScript puros, com os dados salvos no navegador (IndexedDB).
+
+## Como abrir
+
+Dê dois cliques em `iniciar.bat` (precisa do Node.js instalado), ou rode:
+
+```powershell
+node servidor.js
+```
+
+e acesse http://localhost:5178.
+
+> Os dados ficam salvos **por endereço**. Use sempre `http://localhost:5178` para ver o mesmo acervo.
+> Para instalar como app, use o ícone de instalar na barra de endereço (Chrome/Edge) ou o botão em **Ajustes**.
+
+## Recursos
+
+- Seletor de ano que filtra visão geral, galeria, ranking e estatísticas
+- 8 categorias com campos extras para **Cafés Gourmets** (torra, origem, métodos) e **Consoles Adquiridos** (valor em R$, estado, acessórios)
+- Notas de 0,5 a 5 estrelas, capas por upload (otimizadas automaticamente) ou por URL, em 2:3 ou 1:1
+- Ranking em lista numerada ou tiers (S/A/B/C/D), com desempate manual ou alfabético
+- Busca sem acentos por título, origem, método e acessórios; filtros por categoria e nota
+- Modo escuro/claro, exportar/importar backup em JSON, funciona offline
+- Atalhos: `N` novo registro · `/` buscar · `Esc` fechar · `Ctrl+Enter` salvar
+
+## Arquivos
+
+| Arquivo | Função |
+|---|---|
+| `index.html` | Estrutura da página |
+| `css/app.css` | Visual (temas, layout responsivo, animações) |
+| `js/app.js` | Telas, formulário, ranking, backup |
+| `js/data.js` | Categorias e dados de exemplo |
+| `js/db.js` | Armazenamento (IndexedDB) |
+| `sw.js`, `manifest.json`, `icons/` | PWA (offline e instalação) |
+| `servidor.js`, `iniciar.bat` | Servidor local |
