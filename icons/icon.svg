@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#17181b"/>
-  <rect x="104" y="168" width="64" height="224" rx="14" fill="#ef7a6d"/>
-  <rect x="104" y="204" width="64" height="12" fill="#ffffff" fill-opacity=".35"/>
-  <rect x="180" y="128" width="58" height="264" rx="14" fill="#a993f5"/>
-  <rect x="180" y="164" width="58" height="12" fill="#ffffff" fill-opacity=".35"/>
-  <rect x="250" y="184" width="64" height="208" rx="14" fill="#6aa8f7"/>
-  <rect x="250" y="222" width="64" height="12" fill="#ffffff" fill-opacity=".35"/>
-  <polygon points="326,392 380,392 420,190 368,180" fill="#4fcf9a"/>
-  <rect x="88" y="392" width="336" height="18" rx="9" fill="#3a3c43"/>
+  <rect x="80" y="176" width="104" height="216" rx="14" fill="#ef7a6d"/>
+  <rect x="80" y="208" width="104" height="12" fill="#ffffff" fill-opacity=".35"/>
+  <rect x="195" y="128" width="50" height="264" rx="14" fill="#a993f5"/>
+  <rect x="195" y="164" width="50" height="12" fill="#ffffff" fill-opacity=".35"/>
+  <rect x="256" y="190" width="104" height="202" rx="14" fill="#6aa8f7"/>
+  <rect x="256" y="222" width="104" height="12" fill="#ffffff" fill-opacity=".35"/>
+  <polygon points="372,392 424,392 456,196 406,187" fill="#4fcf9a"/>
+  <rect x="64" y="392" width="384" height="18" rx="9" fill="#3a3c43"/>
+  <g fill="none" stroke="#17181b" stroke-linejoin="round" stroke-linecap="round">
+    <path stroke-width="18" d="M109 254H134a21.5 21.5 0 0 1 0 43H109ZM109 297H137a23.5 23.5 0 0 1 0 47H109Z"/>
+    <path stroke-width="9" d="M206 302H234a14 14 0 1 0 -4.5 10.3"/>
+    <path stroke-width="18" d="M282 258H294a43 43 0 0 1 0 86H282Z"/>
+  </g>
   <polygon points="392,58 404.3,91 439.6,92.5 412,114.5 421.4,148.5 392,129 362.6,148.5 372,114.5 344.4,92.5 379.7,91" fill="#f5b544"/>
 </svg>

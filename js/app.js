@@ -641,7 +641,7 @@
     }
     if (S.rota === 'ajustes') preencherArmazenamento();
     const nomeRota = NAV.find(n => n.id === S.rota).nome;
-    document.title = `${nomeRota} · ${S.ano} — Acervo`;
+    document.title = `${nomeRota} · ${S.ano} — Acervo B e D`;
   }
   function rotear() {
     const r = location.hash.replace(/^#\/?/, '').split('?')[0];
@@ -1618,24 +1618,35 @@
     toast(`Backup exportado · ${plural(S.itens.length, 'registro', 'registros')}`);
   }
   async function importar(file) {
-    let itens, extras = [];
+    let itens, extras = [], soCapas = false;
     try {
       const j = JSON.parse(await file.text());
       const lista = Array.isArray(j) ? j : j && j.itens;
       if (!Array.isArray(lista)) throw new Error('formato');
       itens = lista.filter(x => x && typeof x === 'object' && (x.titulo || x.nome)).map(normalizarItem);
       if (!itens.length) throw new Error('vazio');
+      soCapas = j.tipo === 'capas';
       if (j && Array.isArray(j.anosExtras)) extras = j.anosExtras.map(Number).filter(a => a >= 1900 && a <= 2200);
     } catch (e) {
       toast('Arquivo inválido: não parece um backup do Acervo.', { tipo: 'erro', duracao: 4500 });
       return;
     }
-    const escolha = await dialogo({
+    /* Arquivo de capas: nos registros que já existem troca só a foto; o resto (nota, review, consoles…) fica como está. */
+    const existentes = soCapas ? itens.filter(i => S.itens.some(x => x.id === i.id)).length : 0;
+    const escolha = soCapas ? await dialogo({
+      titulo: 'Atualizar capas', icone: 'upload',
+      texto: `${existentes ? `<strong>${plural(existentes, 'registro seu recebe', 'registros seus recebem')}</strong> uma capa nova. Notas, reviews e os outros dados não mudam.` : ''}${existentes && existentes < itens.length ? '<br><br>' : ''}${existentes < itens.length ? `<strong>${plural(itens.length - existentes, 'registro que ainda não está no seu acervo será adicionado', 'registros que ainda não estão no seu acervo serão adicionados')}</strong>.` : ''}`,
+      botoes: [{ label: 'Cancelar', valor: null }, { label: 'Continuar', valor: 'mesclar', classe: 'primary', foco: true }],
+    }) : await dialogo({
       titulo: 'Importar backup', icone: 'upload',
       texto: `Encontramos <strong>${itens.length}</strong> registros em “${esc(file.name)}”.<br><br><strong>Mesclar</strong> mantém seus registros atuais e atualiza os que tiverem o mesmo ID. <strong>Substituir</strong> apaga tudo e usa apenas o backup.`,
       botoes: [{ label: 'Cancelar', valor: null }, { label: 'Substituir tudo', valor: 'substituir', classe: 'danger-ghost' }, { label: 'Mesclar', valor: 'mesclar', classe: 'primary', foco: true }],
     });
     if (!escolha) return;
+    if (soCapas) {
+      const atuais = new Map(S.itens.map(i => [i.id, i]));
+      itens = itens.map(i => (atuais.has(i.id) ? normalizarItem({ ...atuais.get(i.id), capa: i.capa, proporcao: i.proporcao, corte: i.corte }) : i));
+    }
     try {
       if (escolha === 'substituir') { await DB.limpar(); S.itens = []; }
       await DB.salvarVarios(itens);
@@ -1655,7 +1666,8 @@
     const anos = [...new Set(itens.map(i => i.ano))];
     if (!anos.includes(S.ano) && !doAno().length) { S.ano = Math.max(...anos); LS.set('ano', S.ano); }
     render();
-    toast(`${plural(itens.length, 'registro importado', 'registros importados')} (${escolha === 'mesclar' ? 'mesclado' : 'substituído'})`);
+    if (soCapas) toast(existentes < itens.length ? `${plural(itens.length, 'registro atualizado ou adicionado', 'registros atualizados ou adicionados')}` : plural(itens.length, 'capa atualizada', 'capas atualizadas'));
+    else toast(`${plural(itens.length, 'registro importado', 'registros importados')} (${escolha === 'mesclar' ? 'mesclado' : 'substituído'})`);
   }
   async function limparExemplos() {
     const ex = S.itens.filter(i => i.exemplo);
