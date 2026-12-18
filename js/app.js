@@ -138,6 +138,10 @@
         acessorios: Array.isArray(c.acessorios) ? [...new Set(c.acessorios.map(m => String(m).trim()).filter(Boolean))] : [],
       };
     }
+    if (CAT[cat].prox) {
+      const p = raw.proxima || {};
+      it.proxima = { data: /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(p.data || '') ? p.data : '', fim: !!p.fim };
+    }
     if (cat === 'local') it.local = { tipo: TIPOS_LOCAL.includes(raw.local?.tipo) ? raw.local.tipo : '' };
     if (cat === 'album') it.album = { artista: String(raw.album?.artista || '').trim().slice(0, 160) };
     if (cat === 'fone') {
@@ -172,6 +176,7 @@
     const partes = [i.titulo, i.obs, CAT[i.categoria].nome];
     if (i.cafe) partes.push(i.cafe.origem, i.cafe.torra, ...i.cafe.metodos);
     if (i.console) partes.push(i.console.estado, ...i.console.acessorios);
+    if (i.proxima) partes.push(i.proxima.fim ? 'finalizada' : i.proxima.data ? 'com previsão' : '');
     if (i.local) partes.push(i.local.tipo);
     if (i.album) partes.push(i.album.artista);
     if (i.fone) {
@@ -244,6 +249,7 @@
     if (it.categoria === 'console' && it.console) {
       return [it.console.valor ? fmtBRLc(it.console.valor) : '', ESTADO_CURTO[it.console.estado] || it.console.estado].filter(Boolean).join(' · ');
     }
+    if (it.proxima) return it.proxima.fim ? 'Finalizada' : it.proxima.data ? 'Próx.: ' + fmtLanc(it.proxima.data) : '';
     if (it.categoria === 'local') return it.local?.tipo || '';
     if (it.categoria === 'album') return it.album?.artista || '';
     if (it.categoria === 'fone' && it.fone) return [rotuloFone(it.fone.tipo), it.fone.conexao].filter(Boolean).join(' · ');
@@ -252,7 +258,7 @@
   function resumoChip(it) {
     const t = resumoTexto(it);
     if (!t) return '';
-    const ic = it.categoria === 'console' ? 'wallet' : CAT[it.categoria].icone;
+    const ic = it.categoria === 'console' ? 'wallet' : it.proxima ? (it.proxima.fim ? 'check' : 'calendar') : CAT[it.categoria].icone;
     return `<span class="chip-resumo">${icon(ic)}<span class="t">${esc(t)}</span></span>`;
   }
   function cardHTML(it, i = 0) {
@@ -813,8 +819,14 @@
   /* =========================================================
      Detalhes do item
      ========================================================= */
+  function proximaHTML(it) {
+    const { data, fim } = it.proxima;
+    return `<dd class="prox-linha"><span>${fim ? 'Finalizada' : data ? esc(fmtLanc(data, true)) : 'Sem previsão'}</span><button type="button" class="chip" data-m="finalizar">${fim ? 'Desfazer' : `${icon('check')}Marcar como finalizada`}</button></dd>`;
+  }
+  const tagsHTML = it => `${resumoChip(it)}${it.exemplo ? `<span class="badge-ex">${icon('sparkle')}Exemplo</span>` : ''}`;
+
   function abrirDetalhe(id, substituir = false) {
-    const it = S.itens.find(i => i.id === id);
+    let it = S.itens.find(i => i.id === id);
     if (!it) return;
     const c = CAT[it.categoria];
     const metas = [
@@ -831,6 +843,7 @@
       metas.push(`<div><dt>Estado</dt><dd>${esc(it.console.estado) || '—'}</dd></div>`);
       metas.push(`<div class="largo"><dt>Acessórios inclusos</dt><dd>${it.console.acessorios.length ? `<div class="chips">${it.console.acessorios.map(m => `<span class="chip on" style="--c:${c.cor}">${esc(m)}</span>`).join('')}</div>` : '—'}</dd></div>`);
     }
+    if (it.proxima) metas.push(`<div class="largo"><dt>${icon('calendar')}${c.prox}</dt>${proximaHTML(it)}</div>`);
     if (it.categoria === 'local') metas.push(`<div class="largo"><dt>Tipo de local</dt><dd>${esc(it.local?.tipo) || '—'}</dd></div>`);
     if (it.categoria === 'album') metas.push(`<div class="largo"><dt>Artista / Banda</dt><dd>${esc(it.album?.artista) || '—'}</dd></div>`);
     if (it.categoria === 'fone' && it.fone) {
@@ -849,7 +862,7 @@
             <div class="det-info">
               <h2 class="det-titulo">${esc(it.titulo)}</h2>
               <div class="det-nota">${starsHTML(it.nota, 'lg')}${it.nota ? `<strong>${fmtNota(it.nota)}</strong><span class="de">/ 5</span><em>${NOTA_ROTULO[it.nota]}</em>` : '<span class="muted">Sem nota</span>'}</div>
-              <div class="det-tags">${resumoTexto(it) ? resumoChip(it) : ''}${it.exemplo ? `<span class="badge-ex">${icon('sparkle')}Exemplo</span>` : ''}</div>
+              <div class="det-tags">${tagsHTML(it)}</div>
             </div>
           </div>
           <dl class="det-meta">${metas.join('')}</dl>
@@ -869,6 +882,19 @@
           if (!b) return;
           if (b.dataset.m === 'fechar') fecharModal(m);
           else if (b.dataset.m === 'editar') abrirForm(it, true);
+          else if (b.dataset.m === 'finalizar') {
+            b.disabled = true;
+            const novo = normalizarItem({ ...it, proxima: { ...it.proxima, fim: !it.proxima.fim }, atualizadoEm: new Date().toISOString(), exemplo: false });
+            try { await DB.salvar(novo); }
+            catch (err) { console.error(err); b.disabled = false; toast('Não foi possível salvar. Tente novamente.', { tipo: 'erro' }); return; }
+            it = novo;
+            S.itens = S.itens.map(i => (i.id === it.id ? it : i));
+            $('.prox-linha', el).outerHTML = proximaHTML(it);
+            $('.det-tags', el).innerHTML = tagsHTML(it);
+            $('[data-m="finalizar"]', el).focus();
+            render();
+            toast(it.proxima.fim ? 'Marcada como finalizada' : 'Não está mais como finalizada');
+          }
           else if (b.dataset.m === 'excluir') {
             const ok = await confirmar({ titulo: 'Excluir registro?', texto: `“${esc(it.titulo)}” será removido do seu acervo.`, ok: 'Excluir', perigo: true });
             if (!ok) return;
@@ -1038,6 +1064,8 @@
     };
     f.cafe = f.cafe || { torra: '', origem: '', metodos: [] };
     f.console = f.console || { valor: 0, estado: '', acessorios: [] };
+    const [pA, pM] = (f.proxima?.data || '').split('-');
+    const prox = { ano: pA || '', mes: pM || '', fim: !!f.proxima?.fim };
     f.local = f.local || { tipo: '' };
     f.album = f.album || { artista: '' };
     f.fone = f.fone || {};
@@ -1141,6 +1169,7 @@
         else if (a === 'metodo') { const v = b.dataset.v; const ms = f.cafe.metodos; f.cafe.metodos = ms.includes(v) ? ms.filter(x => x !== v) : [...ms, v]; renderDinamico(); }
         else if (a === 'add-metodo') { addMetodo(); }
         else if (a === 'estado') { f.console.estado = f.console.estado === b.dataset.v ? '' : b.dataset.v; renderDinamico(); }
+        else if (a === 'finalizada') { prox.fim = !prox.fim; renderDinamico(); q('[data-f="finalizada"]').focus(); }
         else if (a === 'local') { f.local.tipo = f.local.tipo === b.dataset.v ? '' : b.dataset.v; renderDinamico(); $$('[data-f="local"]', raiz).find(x => x.dataset.v === b.dataset.v)?.focus(); }
         else if (a === 'add-var') { f.fone.variacoes.push({ ponteira: '', som: '', conforto: '' }); renderDinamico(); $$('[data-var="ponteira"]', raiz).pop().focus(); }
         else if (a === 'rm-var') { f.fone.variacoes.splice(+b.dataset.i, 1); renderDinamico(); q('[data-f="add-var"]').focus(); }
@@ -1374,6 +1403,16 @@
           if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addAcessorio(ac.value); }
           else if (e.key === 'Backspace' && !ac.value && f.console.acessorios.length) { f.console.acessorios.pop(); renderDinamico(); q('#f-acess').focus(); }
         });
+      } else if (c.prox) {
+        box.innerHTML = `<fieldset class="dyn" style="--c:${c.cor}"><legend>${icon('calendar')}${c.prox}</legend>
+          <div class="field prox-campos"><select id="f-prox-mes" aria-label="Mês da previsão"${prox.fim ? ' disabled' : ''}><option value="">Mês</option>${MESES_LONGOS.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}">${n}</option>`).join('')}</select>
+            <input id="f-prox-ano" type="number" inputmode="numeric" placeholder="Ano" min="1900" max="2200" aria-label="Ano da previsão"${prox.fim ? ' disabled' : ''}>
+            <button type="button" class="chip${prox.fim ? ' on' : ''}" data-f="finalizada" aria-pressed="${prox.fim}">${icon('check')}Finalizada</button></div>
+        </fieldset>`;
+        [['#f-prox-mes', 'mes'], ['#f-prox-ano', 'ano']].forEach(([s, k]) => {
+          q(s).value = prox[k];
+          q(s).addEventListener('input', e => { prox[k] = e.target.value.trim(); });
+        });
       } else if (f.categoria === 'local') {
         box.innerHTML = `<fieldset class="dyn" style="--c:${c.cor}"><legend>${icon(c.icone)}Detalhes do local</legend>
           <div class="field"><span class="lbl">Tipo de local</span><div class="chips" role="group" aria-label="Tipo de local">${TIPOS_LOCAL.map(t => `<button type="button" class="chip${f.local.tipo === t ? ' on' : ''}" data-f="local" data-v="${t}" aria-pressed="${f.local.tipo === t}">${t}</button>`).join('')}</div></div>
@@ -1444,6 +1483,7 @@
         categoria: f.categoria, titulo: q('#f-titulo').value.trim(), ano: q('#f-ano').value, capa: f.capa, corte: f.corte || null, proporcao: f.proporcao,
         lancamento: compoeLancamento(), nota: f.nota, review: q('#f-review').value, obs: q('#f-obs').value.trim(),
         cafe: f.categoria === 'cafe' ? f.cafe : undefined, console: f.categoria === 'console' ? f.console : undefined,
+        proxima: CAT[f.categoria].prox ? { data: /^\d{4}$/.test(prox.ano) ? prox.ano + (prox.mes && '-' + prox.mes) : '', fim: prox.fim, incompleta: !!(prox.ano || prox.mes) && !/^\d{4}$/.test(prox.ano) } : undefined,
         fone: f.categoria === 'fone' ? f.fone : undefined, local: f.categoria === 'local' ? f.local : undefined, album: f.categoria === 'album' ? f.album : undefined,
       };
     }
@@ -1466,6 +1506,7 @@
       }
       const lancAno = q('#f-lanc-ano').value.trim();
       if (lancAno && !/^\d{4}$/.test(lancAno)) { toast(`O ano ${CAT[f.categoria].data || 'de lançamento'} precisa ter 4 dígitos`, { tipo: 'erro' }); q('#f-lanc-ano').focus(); return; }
+      if (dados.proxima?.incompleta && !prox.fim) { toast('Na previsão, informe o ano com 4 dígitos', { tipo: 'erro' }); q('#f-prox-ano').focus(); return; }
       const agora = new Date().toISOString();
       const anoNum = parseInt(dados.ano, 10);
       const anoOriginal = !novo && anoNum === item.ano; // não trava a edição de registros antigos importados

@@ -614,6 +614,13 @@ h1 em { font-style: normal; color: var(--accent-txt); }
 .var-item + .var-item { border-top: 1px solid var(--border); padding-top: 12px; }
 .var-item p { margin: 4px 0 0; font-size: 14px; font-weight: 400; color: var(--text2); white-space: pre-line; overflow-wrap: anywhere; }
 .var-item p span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.prox-campos { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prox-campos select { flex: 1.4 1 140px; width: auto; }
+.prox-campos input { flex: 1 1 90px; width: auto; min-width: 0; }
+.prox-campos .chip { height: 42px; justify-content: center; flex: 1 0 auto; }
+.prox-campos :disabled { opacity: .45; }
+.prox-linha { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.det-meta .prox-linha .chip { height: 34px; cursor: pointer; }
 .dyn-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap: 18px; }
 .dyn .chip { height: 32px; }
 .add-inline { display: flex; gap: 6px; margin-top: 8px; }

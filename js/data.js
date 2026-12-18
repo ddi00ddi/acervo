@@ -2,9 +2,9 @@
 /* Categorias, listas de apoio e dados de exemplo. */
 
 const CATEGORIAS = [
-  { id: 'filme',   nome: 'Filmes',              singular: 'Filme',   icone: 'cat-filme',   cor: '#ef7a6d', hue: 8 },
-  { id: 'anime',   nome: 'Anime',               singular: 'Anime',   icone: 'cat-anime',   cor: '#ee82b9', hue: 330 },
-  { id: 'serie',   nome: 'Série',               singular: 'Série',   icone: 'cat-serie',   cor: '#a993f5', hue: 258 },
+  { id: 'filme',   nome: 'Filmes',              singular: 'Filme',   icone: 'cat-filme',   cor: '#ef7a6d', hue: 8, prox: 'Previsão para continuação' },
+  { id: 'anime',   nome: 'Anime',               singular: 'Anime',   icone: 'cat-anime',   cor: '#ee82b9', hue: 330, prox: 'Previsão para próxima temporada' },
+  { id: 'serie',   nome: 'Série',               singular: 'Série',   icone: 'cat-serie',   cor: '#a993f5', hue: 258, prox: 'Previsão para próxima temporada' },
   { id: 'duogame', nome: 'Duogame',             singular: 'Duogame', icone: 'cat-duogame', cor: '#4fcf9a', hue: 155 },
   { id: 'jogosd',  nome: 'Jogos D',             singular: 'Jogo D',  icone: 'cat-jogosd',  cor: '#6aa8f7', hue: 214 },
   { id: 'jogosb',  nome: 'Jogos B',             singular: 'Jogo B',  icone: 'cat-jogosb',  cor: '#3fc7d6', hue: 188 },
