@@ -789,7 +789,7 @@
     const c = CAT[it.categoria];
     const metas = [
       `<div><dt>${icon('calendar')}Ano do registro</dt><dd>${it.ano}</dd></div>`,
-      `<div><dt>${icon('clock')}Lançamento</dt><dd>${it.lancamento ? esc(fmtLanc(it.lancamento, true)) : '—'}</dd></div>`,
+      `<div><dt>${icon('clock')}${it.categoria === 'evento' ? 'Data do evento' : 'Lançamento'}</dt><dd>${it.lancamento ? esc(fmtLanc(it.lancamento, true)) : '—'}</dd></div>`,
     ];
     if (it.categoria === 'cafe' && it.cafe) {
       metas.push(`<div><dt>Torra</dt><dd>${it.cafe.torra ? `<span style="display:inline-flex;align-items:center;gap:7px"><i style="width:11px;height:11px;border-radius:50%;background:${TORRA_COR[it.cafe.torra] || 'var(--muted)'}"></i>${esc(it.cafe.torra)}</span>` : '—'}</dd></div>`);
@@ -1006,10 +1006,11 @@
     let pedidoCapa = 0;
     const [lA, lM, lD] = (f.lancamento || '').split('-');
 
+    const FILA = 'Por que entrou na lista, quem indicou…';
     const placeholders = {
-      titulo: { cafe: 'Ex.: Bourbon Amarelo — Sul de Minas', console: 'Ex.: PlayStation 5 Slim', filme: 'Ex.: Duna: Parte Dois', serie: 'Ex.: Ruptura — 2ª temporada', anime: 'Ex.: Frieren', _: 'Ex.: Hades II' },
-      review: { cafe: 'Notas de degustação: aroma, acidez, doçura, corpo, finalização…', console: 'Como foi a compra, estado real do aparelho, primeiras impressões…', _: 'Suas impressões sobre a experiência…' },
-      obs: { cafe: 'Ex.: microlote, 250 g, comprado na feira', console: 'Ex.: comprado na pré-venda, loja, garantia', filme: 'Ex.: Cinema, Netflix, IMAX', serie: 'Ex.: Netflix, HBO Max', anime: 'Ex.: Crunchyroll', _: 'Ex.: PS5, Switch, Game Pass, PC' },
+      titulo: { cafe: 'Ex.: Bourbon Amarelo — Sul de Minas', console: 'Ex.: PlayStation 5 Slim', filme: 'Ex.: Duna: Parte Dois', serie: 'Ex.: Ruptura — 2ª temporada', anime: 'Ex.: Frieren', animefila: 'Ex.: Monster', livro: 'Ex.: Torto Arado', livrofila: 'Ex.: Grande Sertão: Veredas', evento: 'Ex.: Show, festival, exposição', _: 'Ex.: Hades II' },
+      review: { cafe: 'Notas de degustação: aroma, acidez, doçura, corpo, finalização…', console: 'Como foi a compra, estado real do aparelho, primeiras impressões…', evento: 'Como foi, com quem você foi, melhores momentos…', livrofila: FILA, jogofila: FILA, animefila: FILA, _: 'Suas impressões sobre a experiência…' },
+      obs: { cafe: 'Ex.: microlote, 250 g, comprado na feira', console: 'Ex.: comprado na pré-venda, loja, garantia', filme: 'Ex.: Cinema, Netflix, IMAX', serie: 'Ex.: Netflix, HBO Max', anime: 'Ex.: Crunchyroll', animefila: 'Ex.: Crunchyroll', livro: 'Ex.: autor, editora, Kindle, físico', livrofila: 'Ex.: autor, editora, Kindle, físico', evento: 'Ex.: local, cidade, ingresso', _: 'Ex.: PS5, Switch, Game Pass, PC' },
     };
     const ph = (campo) => placeholders[campo][f.categoria] || placeholders[campo]._;
 
@@ -1035,7 +1036,7 @@
             </div></div>
             <div class="row2">
               <div class="field"><label for="f-ano">Ano do registro</label><input id="f-ano" type="number" inputmode="numeric" min="${ANO_MIN}" max="${ANO_MAX}"></div>
-              <div class="field"><span class="lbl">Data de lançamento <span class="opc">(mês/ano ou completa)</span></span><div class="data-trio">
+              <div class="field"><span class="lbl"><span id="lbl-data">Data de lançamento</span> <span class="opc">(mês/ano ou completa)</span></span><div class="data-trio">
                 <select id="f-dia" aria-label="Dia"><option value="">Dia</option>${Array.from({ length: 31 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${i + 1}</option>`).join('')}</select>
                 <select id="f-mes" aria-label="Mês"><option value="">Mês</option>${MESES_LONGOS.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('')}</select>
                 <input id="f-lanc-ano" type="number" inputmode="numeric" placeholder="Ano" min="1900" max="2200" aria-label="Ano de lançamento">
@@ -1274,6 +1275,8 @@
       q('#f-review').placeholder = ph('review');
       q('#f-obs').placeholder = ph('obs');
       q('#lbl-review').textContent = f.categoria === 'cafe' ? 'Review / Notas de degustação' : 'Review / Resenha';
+      q('#lbl-data').textContent = f.categoria === 'evento' ? 'Data do evento' : 'Data de lançamento';
+      q('#f-lanc-ano').setAttribute('aria-label', f.categoria === 'evento' ? 'Ano do evento' : 'Ano de lançamento');
       renderDinamico(inicial);
     }
     function salvarCamposDinamicos() {
@@ -1383,7 +1386,7 @@
         return;
       }
       const lancAno = q('#f-lanc-ano').value.trim();
-      if (lancAno && !/^\d{4}$/.test(lancAno)) { toast('O ano de lançamento precisa ter 4 dígitos', { tipo: 'erro' }); q('#f-lanc-ano').focus(); return; }
+      if (lancAno && !/^\d{4}$/.test(lancAno)) { toast(`O ano ${f.categoria === 'evento' ? 'do evento' : 'de lançamento'} precisa ter 4 dígitos`, { tipo: 'erro' }); q('#f-lanc-ano').focus(); return; }
       const agora = new Date().toISOString();
       const anoNum = parseInt(dados.ano, 10);
       const anoOriginal = !novo && anoNum === item.ano; // não trava a edição de registros antigos importados

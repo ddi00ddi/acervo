@@ -48,6 +48,11 @@ const ICONES = {
   'cat-jogosd': '<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><path d="M15 11h.01M18 13h.01"/>',
   'cat-jogosb': '<path d="M4 16h16a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z"/><path d="M12 16V9"/><circle cx="12" cy="6" r="3"/><path d="M6 16v-2"/>',
   'cat-cafe': '<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2.5c-.6.8-.6 1.7 0 2.5M12 2.5c-.6.8-.6 1.7 0 2.5"/><path d="M3 22h15"/>',
+  'cat-livro': '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.500 5-2 9-2v-14c-4 0-7 .5-9 2z"/><path d="M12 6.5v14"/>',
+  'cat-livrofila': '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.500L5 21V4a1 1 0 0 1 1-1z"/><path d="M12 7v6M9 10h6"/>',
+  'cat-jogofila': '<path d="M6 3h12M6 21h12"/><path d="M7.500 3v3.500L12 12l4.500-5.500V3"/><path d="M7.500 21v-3.500L12 12l4.500 5.500V21"/>',
+  'cat-animefila': '<circle cx="12" cy="12" r="9"/><path d="M10 8.500l5.500 3.500-5.500 3.500z"/>',
+  'cat-evento': '<path d="M3 6h18a1 1 0 0 1 1 1v2.500a2.500 2.500 0 0 0 0 5V17a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2.500a2.500 2.500 0 0 0 0-5V7a1 1 0 0 1 1-1z"/><path d="M15 6v2.500M15 11v2M15 15.500V18"/>',
   'cat-console': '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M3 10.5h18"/><path d="M6.5 14.5h4"/><circle cx="16.5" cy="14.5" r="1.3"/><path d="M7 18v2M17 18v2"/>',
 };
 
