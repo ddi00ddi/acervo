@@ -604,6 +604,16 @@ h1 em { font-style: normal; color: var(--accent-txt); }
 }
 .dyn legend { display: flex; align-items: center; gap: 7px; padding: 0 6px; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--c) 78%, var(--text)); }
 .dyn legend .i { width: 16px; height: 16px; }
+.var-edit { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-top: 10px; background: var(--surface); }
+.var-topo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.var-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px 10px; margin-top: 8px; }
+.var-duo textarea { min-height: 76px; }
+.var-duo label { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 600; color: var(--text2); }
+.var-add { margin-top: 10px; align-self: flex-start; }
+.var-lista { display: grid; gap: 12px; margin-top: 4px; }
+.var-item + .var-item { border-top: 1px solid var(--border); padding-top: 12px; }
+.var-item p { margin: 4px 0 0; font-size: 14px; font-weight: 400; color: var(--text2); white-space: pre-line; overflow-wrap: anywhere; }
+.var-item p span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
 .dyn-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); column-gap: 18px; }
 .dyn .chip { height: 32px; }
 .add-inline { display: flex; gap: 6px; margin-top: 8px; }

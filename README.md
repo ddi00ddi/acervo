@@ -19,7 +19,7 @@ e acesse http://localhost:5178.
 ## Recursos
 
 - Seletor de ano que filtra visão geral, galeria, ranking e estatísticas
-- 15 categorias (incluindo livros, eventos, imagens e listas de espera), com campos extras para **Fones de ouvido** (tipo, conexão, ponteiras, conforto, grave, agudo), **Cafés Gourmets** (torra, origem, métodos) e **Consoles Adquiridos** (valor em R$, estado, acessórios)
+- 15 categorias (incluindo livros, eventos, imagens e listas de espera), com campos extras para **Fones de ouvido** (tipo, conexão, ponteiras, conforto, grave, agudo e, nos in-ear/IEM, variações de som e conforto por ponteira), **Cafés Gourmets** (torra, origem, métodos) e **Consoles Adquiridos** (valor em R$, estado, acessórios)
 - Notas de 0,5 a 5 estrelas, capas por upload ou por URL, em 2:3 ou 1:1, com atalho para o Google Imagens
 - Janela de corte quando a imagem não tem a proporção da moldura; capas salvas com no máximo 720 px de altura
 - Ranking em lista numerada ou tiers (S/A/B/C/D), com desempate manual ou alfabético

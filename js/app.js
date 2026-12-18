@@ -141,6 +141,11 @@
     if (cat === 'fone') {
       const c = raw.fone || {};
       it.fone = Object.fromEntries(FONE_CAMPOS.map(k => [k.id, k.ops.includes(c[k.id]) ? c[k.id] : '']));
+      it.fone.variacoes = (Array.isArray(c.variacoes) ? c.variacoes : []).filter(v => v && typeof v === 'object').map(v => ({
+        ponteira: String(v.ponteira || '').trim().slice(0, 80),
+        som: String(v.som || '').trim().slice(0, 1000),
+        conforto: String(v.conforto || '').trim().slice(0, 1000),
+      })).filter(v => v.ponteira || v.som || v.conforto);
     }
     return it;
   }
@@ -159,14 +164,16 @@
     return av.length ? av.reduce((s, i) => s + i.nota, 0) / av.length : 0;
   }
   const totalConsoles = its => its.filter(i => i.categoria === 'console').reduce((s, i) => s + (i.console?.valor || 0), 0);
+  /* As variações ficam guardadas se o tipo mudar, mas só valem para IEM. */
+  const variacoesIem = i => (i.fone?.tipo === TIPO_IEM ? i.fone.variacoes || [] : []);
   function haystack(i) {
     const partes = [i.titulo, i.obs, CAT[i.categoria].nome];
     if (i.cafe) partes.push(i.cafe.origem, i.cafe.torra, ...i.cafe.metodos);
     if (i.console) partes.push(i.console.estado, ...i.console.acessorios);
     if (i.fone) {
       const o = i.fone;
-      partes.push(o.tipo, o.conexao, { Sim: 'com ponteiras', Não: 'sem ponteiras' }[o.ponteiras], o.conforto === 'Sim' ? 'confortável' : '',
-        o.grave && `grave ${o.grave}`, o.agudo && `agudo ${o.agudo}`);
+      partes.push(rotuloFone(o.tipo), o.conexao, { Sim: 'com ponteiras', Não: 'sem ponteiras' }[o.ponteiras], o.conforto === 'Sim' ? 'confortável' : '',
+        o.grave && `grave ${o.grave}`, o.agudo && `agudo ${o.agudo}`, ...variacoesIem(i).flatMap(v => [v.ponteira, v.som, v.conforto]));
     }
     return norm(partes.join(' '));
   }
@@ -233,7 +240,7 @@
     if (it.categoria === 'console' && it.console) {
       return [it.console.valor ? fmtBRLc(it.console.valor) : '', ESTADO_CURTO[it.console.estado] || it.console.estado].filter(Boolean).join(' · ');
     }
-    if (it.categoria === 'fone' && it.fone) return [it.fone.tipo, it.fone.conexao].filter(Boolean).join(' · ');
+    if (it.categoria === 'fone' && it.fone) return [rotuloFone(it.fone.tipo), it.fone.conexao].filter(Boolean).join(' · ');
     return '';
   }
   function resumoChip(it) {
@@ -470,7 +477,7 @@
       blocos.push(`<div class="bloco"><span>Método favorito</span><strong>${esc(moda(its.flatMap(i => i.cafe?.metodos || [])) || '—')}</strong></div>`);
     } else if (catId === 'fone') {
       blocos.push(`<div class="bloco grande"><span>Fones em ${S.ano}</span><strong>${its.length}</strong></div>`);
-      blocos.push(`<div class="bloco"><span>Tipo mais comum</span><strong>${esc(moda(its.map(i => i.fone?.tipo)) || '—')}</strong></div>`);
+      blocos.push(`<div class="bloco"><span>Tipo mais comum</span><strong>${esc(rotuloFone(moda(its.map(i => i.fone?.tipo))) || '—')}</strong></div>`);
     } else {
       blocos.push(`<div class="bloco grande"><span>${esc(c.nome)} em ${S.ano}</span><strong>${its.length}</strong></div>`);
     }
@@ -815,7 +822,9 @@
       metas.push(`<div class="largo"><dt>Acessórios inclusos</dt><dd>${it.console.acessorios.length ? `<div class="chips">${it.console.acessorios.map(m => `<span class="chip on" style="--c:${c.cor}">${esc(m)}</span>`).join('')}</div>` : '—'}</dd></div>`);
     }
     if (it.categoria === 'fone' && it.fone) {
-      FONE_CAMPOS.forEach(k => metas.push(`<div><dt>${k.rotulo}</dt><dd>${esc(it.fone[k.id]) || '—'}</dd></div>`));
+      FONE_CAMPOS.forEach(k => metas.push(`<div><dt>${k.rotulo}</dt><dd>${esc(rotuloFone(it.fone[k.id])) || '—'}</dd></div>`));
+      const vs = variacoesIem(it);
+      if (vs.length) metas.push(`<div class="largo"><dt>Variações por ponteira</dt><dd><div class="var-lista">${vs.map(v => `<div class="var-item"><strong>${esc(v.ponteira) || 'Ponteira sem nome'}</strong>${v.som ? `<p><span>Som</span>${esc(v.som)}</p>` : ''}${v.conforto ? `<p><span>Conforto</span>${esc(v.conforto)}</p>` : ''}</div>`).join('')}</div></dd></div>`);
     }
     if (it.obs) metas.push(`<div class="largo"><dt>${icon('tag')}Observações / tags</dt><dd>${esc(it.obs)}</dd></div>`);
 
@@ -1018,6 +1027,7 @@
     f.cafe = f.cafe || { torra: '', origem: '', metodos: [] };
     f.console = f.console || { valor: 0, estado: '', acessorios: [] };
     f.fone = f.fone || {};
+    f.fone.variacoes = f.fone.variacoes || [];
     let ratioTocado = !novo;
     let fonte = null;            // imagem original desta edição, para refazer o corte
     let capaDeUrl = /^https?:/i.test(f.capa);
@@ -1117,6 +1127,8 @@
         else if (a === 'metodo') { const v = b.dataset.v; const ms = f.cafe.metodos; f.cafe.metodos = ms.includes(v) ? ms.filter(x => x !== v) : [...ms, v]; renderDinamico(); }
         else if (a === 'add-metodo') { addMetodo(); }
         else if (a === 'estado') { f.console.estado = f.console.estado === b.dataset.v ? '' : b.dataset.v; renderDinamico(); }
+        else if (a === 'add-var') { f.fone.variacoes.push({ ponteira: '', som: '', conforto: '' }); renderDinamico(); $$('[data-var="ponteira"]', raiz).pop().focus(); }
+        else if (a === 'rm-var') { f.fone.variacoes.splice(+b.dataset.i, 1); renderDinamico(); q('[data-f="add-var"]').focus(); }
         else if (a === 'fone') { const k = b.dataset.k; f.fone[k] = f.fone[k] === b.dataset.v ? '' : b.dataset.v; renderDinamico(); $$(`[data-k="${k}"]`, raiz).find(x => x.dataset.v === b.dataset.v)?.focus(); }
         else if (a === 'add-acess') { addAcessorio(b.dataset.v); }
         else if (a === 'rm-acess') { f.console.acessorios = f.console.acessorios.filter(x => x !== b.dataset.v); renderDinamico(); q('#f-acess')?.focus(); }
@@ -1349,11 +1361,28 @@
         });
       } else if (f.categoria === 'fone') {
         box.innerHTML = `<fieldset class="dyn" style="--c:${c.cor}"><legend>${icon('cat-fone')}Detalhes do fone</legend><div class="dyn-duo">
-          ${FONE_CAMPOS.map(k => `<div class="field"><span class="lbl">${k.rotulo}</span><div class="chips" role="group" aria-label="${k.rotulo}">${k.ops.map(o => { const on = f.fone[k.id] === o; return `<button type="button" class="chip${on ? ' on' : ''}" data-f="fone" data-k="${k.id}" data-v="${o}" aria-pressed="${on}">${o}</button>`; }).join('')}</div></div>`).join('')}
-        </div></fieldset>`;
+          ${FONE_CAMPOS.map(k => `<div class="field"><span class="lbl">${k.rotulo}</span><div class="chips" role="group" aria-label="${k.rotulo}">${k.ops.map(o => { const on = f.fone[k.id] === o; return `<button type="button" class="chip${on ? ' on' : ''}" data-f="fone" data-k="${k.id}" data-v="${o}" aria-pressed="${on}">${rotuloFone(o)}</button>`; }).join('')}</div></div>`).join('')}
+        </div>${f.fone.tipo === TIPO_IEM ? variacoesHTML() : ''}</fieldset>`;
+        $$('[data-var]', box).forEach(campo => {
+          const v = f.fone.variacoes[+campo.dataset.i];
+          campo.value = v[campo.dataset.var];
+          campo.addEventListener('input', () => { v[campo.dataset.var] = campo.value; });
+          if (campo.dataset.var === 'ponteira') campo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q(`#f-var-som-${campo.dataset.i}`).focus(); } });
+        });
       } else {
         box.innerHTML = '';
       }
+    }
+    function variacoesHTML() {
+      return `<div class="field"><span class="lbl">Variações por ponteira <span class="opc">(opcional)</span></span>
+        <span class="ajuda">Descreva como o som e o conforto mudam com cada tipo de ponteira.</span>
+        ${f.fone.variacoes.map((v, i) => `<div class="var-edit" role="group" aria-label="Ponteira ${i + 1}">
+          <div class="var-topo"><input data-var="ponteira" data-i="${i}" list="dl-ponteiras" maxlength="80" placeholder="Ponteira — ex.: Espuma, tamanho M" aria-label="Tipo de ponteira"><button type="button" class="btn sm ghost" data-f="rm-var" data-i="${i}" aria-label="Remover esta ponteira" title="Remover">${icon('trash')}</button></div>
+          <div class="var-duo"><div><label for="f-var-som-${i}">Som</label><textarea id="f-var-som-${i}" data-var="som" data-i="${i}" rows="3" maxlength="1000" placeholder="Ex.: mais grave, agudos mais suaves"></textarea></div>
+          <div><label for="f-var-conf-${i}">Conforto</label><textarea id="f-var-conf-${i}" data-var="conforto" data-i="${i}" rows="3" maxlength="1000" placeholder="Ex.: veda melhor, incomoda após 2 horas"></textarea></div></div>
+        </div>`).join('')}
+        <datalist id="dl-ponteiras">${PONTEIRAS_SUGERIDAS.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+        <button type="button" class="btn sm var-add" data-f="add-var">${icon('plus')}Adicionar ponteira</button></div>`;
     }
     function addMetodo() {
       const inp = q('#f-metodo-outro');

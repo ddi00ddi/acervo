@@ -30,6 +30,10 @@ const FONE_CAMPOS = [
   { id: 'agudo',     rotulo: 'Som agudo',      ops: ['Fraco', 'Equilibrado', 'Forte'] },
 ];
 
+const TIPO_IEM = 'In-ear'; // único tipo com variações por ponteira
+const rotuloFone = v => (v === TIPO_IEM ? 'In-ear (IEM)' : v);
+const PONTEIRAS_SUGERIDAS = ['Silicone', 'Silicone de boca larga', 'Silicone de boca estreita', 'Espuma', 'Híbrida (silicone + espuma)', 'Flange dupla', 'Flange tripla'];
+
 const TORRAS = ['Clara', 'Média-Clara', 'Média', 'Média-Escura', 'Escura'];
 const TORRA_COR = { 'Clara': '#c99a62', 'Média-Clara': '#a8743f', 'Média': '#8a5a2f', 'Média-Escura': '#6b4223', 'Escura': '#47291a' };
 const METODOS = ['V60', 'Prensa Francesa', 'Espresso', 'Moka', 'AeroPress', 'Coador de pano', 'Chemex', 'Kalita Wave', 'Cold Brew', 'Clever'];
