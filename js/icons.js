@@ -55,6 +55,8 @@ const ICONES = {
   'cat-evento': '<path d="M3 6h18a1 1 0 0 1 1 1v2.500a2.500 2.500 0 0 0 0 5V17a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2.500a2.500 2.500 0 0 0 0-5V7a1 1 0 0 1 1-1z"/><path d="M15 6v2.500M15 11v2M15 15.500V18"/>',
   'cat-imagem': '<rect x="6" y="3" width="15" height="13" rx="2"/><path d="M3 8v10a3 3 0 0 0 3 3h11"/><circle cx="11" cy="7.500" r="1.300"/><path d="M6.500 14.500l4-3.500 3 2.500 3.500-3.500 4 4"/>',
   'cat-fone': '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.500" height="7" rx="1.800"/><rect x="16.500" y="14" width="4.500" height="7" rx="1.800"/>',
+  'cat-local': '<path d="M12 21.500s7-6.300 7-12a7 7 0 0 0-14 0c0 5.700 7 12 7 12z"/><circle cx="12" cy="9.500" r="2.500"/>',
+  'cat-album': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 12h.01"/><path d="M6.500 12A5.500 5.500 0 0 1 12 6.500"/>',
   'cat-console': '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M3 10.5h18"/><path d="M6.5 14.5h4"/><circle cx="16.5" cy="14.5" r="1.3"/><path d="M7 18v2M17 18v2"/>',
 };
 

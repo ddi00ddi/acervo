@@ -17,8 +17,12 @@ const CATEGORIAS = [
   { id: 'evento',    nome: 'Eventos',                    singular: 'Evento',           icone: 'cat-evento',    cor: '#f59a56', hue: 26, data: 'do evento' },
   { id: 'imagem',    nome: 'Acervo de imagens',          singular: 'Imagem',           icone: 'cat-imagem',    cor: '#5fd0b5', hue: 168, data: 'da imagem' },
   { id: 'fone',      nome: 'Fones de ouvido',            singular: 'Fone',             icone: 'cat-fone',      cor: '#9fb6cc', hue: 210 },
+  { id: 'local',     nome: 'Locais visitados',           singular: 'Local',            icone: 'cat-local',     cor: '#f2a0a0', hue: 0, data: 'da visita' },
+  { id: 'album',     nome: 'Álbuns escutados',           singular: 'Álbum',            icone: 'cat-album',     cor: '#66c7f0', hue: 198 },
 ];
 const CAT = Object.fromEntries(CATEGORIAS.map(c => [c.id, c]));
+
+const TIPOS_LOCAL = ['Cafeteria', 'Livraria', 'Restaurante', 'Ponto turístico', 'Bar', 'Show', 'Evento', 'Outro'];
 
 /* Campos extras dos fones: uma escolha por campo. */
 const FONE_CAMPOS = [
